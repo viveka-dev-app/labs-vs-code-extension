@@ -2,13 +2,15 @@ import { readFileSync, lstatSync, realpathSync } from 'node:fs';
 import { resolve, relative, isAbsolute } from 'node:path';
 import Ajv from 'ajv';
 
-export interface Lesson { id: string; title: string; content: string; objectives: string[]; instructions: string[]; prerequisites: string[]; videoUrl: string | null; files: string[]; datasets: string[]; expectedBehaviour: string; hints: string[]; run?: { kind: 'pythonModule'; module: string; args: string[]; interactive: boolean; requiresLlm?: boolean; requiresEmbedding?: boolean } }
+export interface Lesson { id: string; title: string; content: string; objectives: string[]; instructions: string[]; prerequisites: string[]; videoUrl: string | null; files: string[]; datasets: string[]; expectedBehaviour: string; hints: string[]; durationMinutes?: number; reference?: string; assessments?: Assessment[]; run?: { kind: 'pythonModule'; module: string; args: string[]; interactive: boolean; requiresLlm?: boolean; requiresEmbedding?: boolean } }
+export type Assessment = { id: string; kind: 'manual'; label: string } | { id: string; kind: 'multipleChoice'; question: string; options: string[]; answer: number } | { id: string; kind: 'pytest'; targets: string[] } | { id: string; kind: 'expectedOutput'; text: string } | { id: string; kind: 'json'; requiredKeys: string[] };
 export interface Course { schemaVersion: 1; id: string; version: string; title: string; description: string; overview: string; projectRoot: string; lessons: Lesson[]; runtime?: { kind: 'python'; minMajorMinor: '3.12'; requirements: string | null; imports: string[] } }
 export interface ContentProvider { listCourses(): Promise<Course[]>; readText(course: Course, path: string): Promise<string>; projectFiles(course: Course): Promise<{ path: string; data: Buffer }[]> }
 
 const strings = { type: 'array', items: { type: 'string' } };
 const runSchema = { type: 'object', additionalProperties: false, required: ['kind','module','args','interactive'], properties: { kind: { const: 'pythonModule' }, module: { type: 'string', pattern: '^[A-Za-z_][A-Za-z_0-9]*(\\.[A-Za-z_][A-Za-z_0-9]*)+$' }, args: { type: 'array', maxItems: 16, items: { type: 'string', maxLength: 200 } }, interactive: { type: 'boolean' }, requiresLlm: { type: 'boolean' }, requiresEmbedding: { type: 'boolean' } } };
-const lessonSchema = { type: 'object', additionalProperties: false, required: ['id','title','content','objectives','instructions','prerequisites','videoUrl','files','datasets','expectedBehaviour','hints'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]*$' }, title: { type: 'string', minLength: 1 }, content: { type: 'string' }, objectives: strings, instructions: strings, prerequisites: strings, videoUrl: { type: ['string','null'] }, files: strings, datasets: strings, expectedBehaviour: { type: 'string' }, hints: strings, run: runSchema } };
+const assessmentSchema = { oneOf: [{ type:'object', additionalProperties:false, required:['id','kind','label'], properties:{id:{type:'string'},kind:{const:'manual'},label:{type:'string'}} },{type:'object',additionalProperties:false,required:['id','kind','question','options','answer'],properties:{id:{type:'string'},kind:{const:'multipleChoice'},question:{type:'string'},options:strings,answer:{type:'integer',minimum:0}}},{type:'object',additionalProperties:false,required:['id','kind','targets'],properties:{id:{type:'string'},kind:{const:'pytest'},targets:strings}},{type:'object',additionalProperties:false,required:['id','kind','text'],properties:{id:{type:'string'},kind:{const:'expectedOutput'},text:{type:'string'}}},{type:'object',additionalProperties:false,required:['id','kind','requiredKeys'],properties:{id:{type:'string'},kind:{const:'json'},requiredKeys:strings}}] };
+const lessonSchema = { type: 'object', additionalProperties: false, required: ['id','title','content','objectives','instructions','prerequisites','videoUrl','files','datasets','expectedBehaviour','hints'], properties: { id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]*$' }, title: { type: 'string', minLength: 1 }, content: { type: 'string' }, objectives: strings, instructions: strings, prerequisites: strings, videoUrl: { type: ['string','null'] }, files: strings, datasets: strings, expectedBehaviour: { type: 'string' }, hints: strings, durationMinutes:{type:'integer',minimum:1},reference:{type:'string'},assessments:{type:'array',items:assessmentSchema}, run: runSchema } };
 const schema = { type: 'object', additionalProperties: false, required: ['schemaVersion','id','version','title','description','overview','projectRoot','lessons'], properties: { schemaVersion: { const: 1 }, id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]*$' }, version: { type: 'string', pattern: '^\\d+\\.\\d+\\.\\d+$' }, title: { type: 'string', minLength: 1 }, description: { type: 'string' }, overview: { type: 'string' }, projectRoot: { type: 'string' }, runtime: { type: 'object', additionalProperties: false, required: ['kind','minMajorMinor','requirements','imports'], properties: { kind: { const: 'python' }, minMajorMinor: { const: '3.12' }, requirements: { type: ['string','null'] }, imports: strings } }, lessons: { type: 'array', minItems: 1, maxItems: 100, items: lessonSchema } } };
 const validate = new Ajv({ allErrors: true }).compile(schema);
 export function safeRelative(path: string): string {
@@ -31,7 +33,14 @@ export function parseCourse(raw: string): Course {
   for (const lesson of course.lessons) {
     if (ids.has(lesson.id)) throw new Error(`Duplicate lesson ID: ${lesson.id}`);
     ids.add(lesson.id);
-    for (const path of [lesson.content, ...lesson.files, ...lesson.datasets]) safeRelative(path);
+    for (const path of [lesson.content, ...lesson.files, ...lesson.datasets, ...(lesson.reference ? [lesson.reference] : [])]) safeRelative(path);
+    const assessmentIds = new Set<string>();
+    for (const assessment of lesson.assessments ?? []) {
+      if (!/^[a-z0-9][a-z0-9-]*$/.test(assessment.id) || assessmentIds.has(assessment.id)) throw new Error(`Invalid or duplicate assessment ID: ${assessment.id}`);
+      assessmentIds.add(assessment.id);
+      if (assessment.kind === 'pytest') for (const target of assessment.targets) safeRelative(target);
+      if (assessment.kind === 'multipleChoice' && (assessment.options.length < 2 || assessment.answer >= assessment.options.length)) throw new Error(`Invalid multiple choice assessment: ${assessment.id}`);
+    }
     if (!lesson.content.endsWith('.md')) throw new Error(`Lesson content must be Markdown: ${lesson.id}`);
     if (lesson.run) {
       if (!course.runtime) throw new Error(`Run requires a course runtime: ${lesson.id}`);

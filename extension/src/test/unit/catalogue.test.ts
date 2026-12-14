@@ -7,7 +7,7 @@ import { BundledContentProvider } from '../../content/bundled';
 const root = join(__dirname, '..', '..', '..', 'resources', 'courses', 'agentic-ai');
 test('bundled manifest has ordered lessons and reviewed files', async () => {
   const course = loadBundledCourse(root);
-  assert.deepEqual(course.lessons.map(l => l.id), ['l01-concepts', 'l02-setup', 'l03-api', 'l05-tool-calling', 'l06-json', 'l07-memory', 'l08-database', 'l09-rag', 'l09-embeddings', 'l10-graph']);
+  assert.deepEqual(course.lessons.map(l => l.id), ['l01-concepts', 'l02-setup', 'l03-api', 'l04-agent', 'l05-tool-calling', 'l06-json', 'l07-memory', 'l08-database', 'l09-rag', 'l09-embeddings', 'l10-graph', 'l11-multiagent', 'l12-mcp', 'l13-approval', 'l14-eval', 'l15-capstone']);
   assert.ok((await new BundledContentProvider(root).projectFiles(course)).length >= 20);
 });
 test('malformed, future, duplicate and missing fields fail', () => {

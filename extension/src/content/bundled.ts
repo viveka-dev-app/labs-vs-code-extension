@@ -27,7 +27,10 @@ export class BundledContentProvider implements ContentProvider {
       }
     };
     visit(base);
-    for (const lesson of course.lessons) for (const name of [...lesson.files, ...lesson.datasets]) if (!files.some(f => f.path === name)) throw new Error(`Missing project asset: ${name}`);
+    for (const lesson of course.lessons) {
+      for (const name of [...lesson.files, ...lesson.datasets, ...(lesson.assessments ?? []).flatMap(a => a.kind === 'pytest' ? a.targets : [])]) if (!files.some(f => f.path === name)) throw new Error(`Missing project asset: ${name}`);
+      if (lesson.reference) checkedFile(this.root, lesson.reference);
+    }
     if (course.runtime?.requirements && !files.some(f => f.path === course.runtime?.requirements)) throw new Error('Missing requirements file.');
     return files;
   }

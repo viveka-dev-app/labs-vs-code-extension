@@ -1,39 +1,35 @@
-"""Deterministic graph exercise based on the author's Lesson 10."""
 from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
-from lessons.l08_database import sales_for
-
+from viveka.sales import get_sales
 
 class State(TypedDict, total=False):
     region: str
-    facts: dict[str, int] | None
+    facts: dict
     route: str
 
+def load(s):
+    return {'facts': get_sales(s['region'])}
 
-def load(state: State) -> State:
-    return {"facts": sales_for(state["region"])}
+def escalate(s):
+    return {'route':'corrective_review'}
 
-
-def corrective(state: State) -> State:
-    return {"route": "corrective_review"}
-
-
-def normal(state: State) -> State:
-    return {"route": "standard_review"}
-
+def normal(s):
+    return {'route':'standard_review'}
 
 def build():
-    graph = StateGraph(State)
-    graph.add_node("load", load)
-    graph.add_node("corrective", corrective)
-    graph.add_node("normal", normal)
-    graph.add_edge(START, "load")
-    graph.add_conditional_edges("load", lambda state: "corrective" if state["facts"] and state["facts"]["variance"] < 0 else "normal", {"corrective": "corrective", "normal": "normal"})
-    graph.add_edge("corrective", END)
-    graph.add_edge("normal", END)
-    return graph.compile()
+    g = StateGraph(State)
+    for fn in (load, escalate, normal):
+        g.add_node(fn.__name__, fn)
+    g.add_edge(START, 'load')
+    g.add_conditional_edges('load',
+        lambda s: 'escalate' if s['facts']['months_below_target'] else 'normal',
+        {'escalate':'escalate','normal':'normal'})
+    g.add_edge('escalate', END)
+    g.add_edge('normal', END)
+    return g.compile()
 
-
-if __name__ == "__main__":
-    for region in ("North", "South"):
-        print(region, build().invoke({"region": region}))
+if __name__ == '__main__':
+    graph = build()
+    print(graph.get_graph().draw_mermaid())
+    print(graph.invoke({'region':'Bengaluru'}))
+    print(graph.invoke({'region':'Mumbai'}))

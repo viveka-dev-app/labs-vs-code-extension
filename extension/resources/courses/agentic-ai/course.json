@@ -1,394 +1,741 @@
 {
-    "schemaVersion":  1,
-    "id":  "agentic-ai",
-    "version":  "1.0.3",
-    "title":  "Agentic AI Engineering",
-    "description":  "An introductory project using synthetic sales data and local Python examples.",
-    "overview":  "content/overview.md",
-    "projectRoot":  "project",
-    "lessons":  [
-                    {
-                        "id":  "l01-concepts",
-                        "title":  "01 Agentic AI concepts",
-                        "content":  "content/l01-concepts.md",
-                        "objectives":  [
-                                           "Distinguish a fixed workflow from an agent",
-                                           "Identify observations that change a plan"
-                                       ],
-                        "instructions":  [
-                                             "Read the concept",
-                                             "Inspect the synthetic dataset",
-                                             "Write down one decision that should change after observing a result"
-                                         ],
-                        "prerequisites":  [
-                                              "VS Code Desktop"
-                                          ],
-                        "videoUrl":  null,
-                        "files":  [
-                                      "lessons/l01_concepts.py",
-                                      "viveka/core.py",
-                                      "viveka/sales.py"
-                                  ],
-                        "datasets":  [
-                                         "data/sales.csv"
-                                     ],
-                        "expectedBehaviour":  "A plan cites checked facts before recommendations.",
-                        "hints":  [
-                                      "Ask how the assistant knows each figure."
-                                  ],
-                        "run":  {
-                                    "kind":  "pythonModule",
-                                    "module":  "lessons.l01_concepts",
-                                    "args":  [
-
-                                             ],
-                                    "interactive":  false,
-                                    "requiresLlm":  true
-                                }
-                    },
-                    {
-                        "id":  "l02-setup",
-                        "title":  "02 Provider setup",
-                        "content":  "content/l02-setup.md",
-                        "objectives":  [
-                                           "Inspect the provider response and verify the expected behavior"
-                                       ],
-                        "instructions":  [
-                                             "Select a provider and model when needed",
-                                             "Run the reviewed Python module",
-                                             "Inspect the output and local trace"
-                                         ],
-                        "prerequisites":  [
-                                              "Prepared Python environment"
-                                          ],
-                        "videoUrl":  null,
-                        "files":  [
-                                      "lessons/l02_setup.py"
-                                  ],
-                        "datasets":  [
-
-                                     ],
-                        "expectedBehaviour":  "The module reports its result or an actionable provider error.",
-                        "hints":  [
-                                      "Check provider status and selected model first."
-                                  ],
-                        "run":  {
-                                    "kind":  "pythonModule",
-                                    "module":  "lessons.l02_setup",
-                                    "args":  [
-
-                                             ],
-                                    "interactive":  false,
-                                    "requiresLlm":  true,
-                                    "requiresEmbedding":  false
-                                }
-                    },
-                    {
-                        "id":  "l03-api",
-                        "title":  "03 LLM APIs",
-                        "content":  "content/l03-api.md",
-                        "objectives":  [
-                                           "Inspect the provider response and verify the expected behavior"
-                                       ],
-                        "instructions":  [
-                                             "Select a provider and model when needed",
-                                             "Run the reviewed Python module",
-                                             "Inspect the output and local trace"
-                                         ],
-                        "prerequisites":  [
-                                              "Prepared Python environment"
-                                          ],
-                        "videoUrl":  null,
-                        "files":  [
-                                      "lessons/l03_api.py"
-                                  ],
-                        "datasets":  [
-
-                                     ],
-                        "expectedBehaviour":  "The module reports its result or an actionable provider error.",
-                        "hints":  [
-                                      "Check provider status and selected model first."
-                                  ],
-                        "run":  {
-                                    "kind":  "pythonModule",
-                                    "module":  "lessons.l03_api",
-                                    "args":  [
-
-                                             ],
-                                    "interactive":  false,
-                                    "requiresLlm":  true,
-                                    "requiresEmbedding":  false
-                                }
-                    },
-                    {
-                        "id":  "l05-tool-calling",
-                        "title":  "05 Tool calling",
-                        "content":  "content/l05-tool-calling.md",
-                        "objectives":  [
-                                           "Explain a tool request and response",
-                                           "Handle an unknown region"
-                                       ],
-                        "instructions":  [
-                                             "Open the starter file",
-                                             "Inspect the lookup function",
-                                             "Edit the response for an unknown region"
-                                         ],
-                        "prerequisites":  [
-                                              "01 Agentic AI concepts"
-                                          ],
-                        "videoUrl":  null,
-                        "files":  [
-                                      "lessons/l05_tools.py",
-                                      "viveka/agent.py",
-                                      "viveka/core.py",
-                                      "viveka/sales.py"
-                                  ],
-                        "datasets":  [
-                                         "data/sales.csv"
-                                     ],
-                        "expectedBehaviour":  "The lookup reports an unknown region without inventing a value.",
-                        "hints":  [
-                                      "Check the region against the dataset before using its value."
-                                  ],
-                        "run":  {
-                                    "kind":  "pythonModule",
-                                    "module":  "lessons.l05_tools",
-                                    "args":  [
-
-                                             ],
-                                    "interactive":  false,
-                                    "requiresLlm":  true
-                                }
-                    },
-                    {
-                        "id":  "l06-json",
-                        "title":  "06 Structured JSON",
-                        "content":  "content/l06-json.md",
-                        "objectives":  [
-                                           "Inspect the provider response and verify the expected behavior"
-                                       ],
-                        "instructions":  [
-                                             "Select a provider and model when needed",
-                                             "Run the reviewed Python module",
-                                             "Inspect the output and local trace"
-                                         ],
-                        "prerequisites":  [
-                                              "Prepared Python environment"
-                                          ],
-                        "videoUrl":  null,
-                        "files":  [
-                                      "lessons/l06_json.py"
-                                  ],
-                        "datasets":  [
-
-                                     ],
-                        "expectedBehaviour":  "The module reports its result or an actionable provider error.",
-                        "hints":  [
-                                      "Check provider status and selected model first."
-                                  ],
-                        "run":  {
-                                    "kind":  "pythonModule",
-                                    "module":  "lessons.l06_json",
-                                    "args":  [
-
-                                             ],
-                                    "interactive":  false,
-                                    "requiresLlm":  true,
-                                    "requiresEmbedding":  false
-                                }
-                    },
-                    {
-                        "id":  "l07-memory",
-                        "title":  "07 Memory",
-                        "content":  "content/l07-memory.md",
-                        "objectives":  [
-                                           "Inspect the provider response and verify the expected behavior"
-                                       ],
-                        "instructions":  [
-                                             "Select a provider and model when needed",
-                                             "Run the reviewed Python module",
-                                             "Inspect the output and local trace"
-                                         ],
-                        "prerequisites":  [
-                                              "Prepared Python environment"
-                                          ],
-                        "videoUrl":  null,
-                        "files":  [
-                                      "lessons/l07_memory.py"
-                                  ],
-                        "datasets":  [
-
-                                     ],
-                        "expectedBehaviour":  "The module reports its result or an actionable provider error.",
-                        "hints":  [
-                                      "Check provider status and selected model first."
-                                  ],
-                        "run":  {
-                                    "kind":  "pythonModule",
-                                    "module":  "lessons.l07_memory",
-                                    "args":  [
-
-                                             ],
-                                    "interactive":  false,
-                                    "requiresLlm":  true,
-                                    "requiresEmbedding":  false
-                                }
-                    },
-                    {
-                        "id":  "l08-database",
-                        "title":  "08 Deterministic sales data",
-                        "content":  "content/l08-database.md",
-                        "objectives":  [
-                                           "Read a local sales record",
-                                           "Compare revenue with target without a model"
-                                       ],
-                        "instructions":  [
-                                             "Open the starter file",
-                                             "Inspect the synthetic sales rows",
-                                             "Explain the variance for each region"
-                                         ],
-                        "prerequisites":  [
-                                              "05 Tool calling"
-                                          ],
-                        "videoUrl":  null,
-                        "files":  [
-                                      "lessons/l08_database.py"
-                                  ],
-                        "datasets":  [
-                                         "data/sales.csv"
-                                     ],
-                        "expectedBehaviour":  "The local lookup returns the recorded revenue and its variance from target.",
-                        "hints":  [
-                                      "Subtract target from revenue to calculate variance."
-                                  ],
-                        "run":  {
-                                    "kind":  "pythonModule",
-                                    "module":  "lessons.l08_database",
-                                    "args":  [
-
-                                             ],
-                                    "interactive":  false
-                                }
-                    },
-                    {
-                        "id":  "l09-rag",
-                        "title":  "09 Retrieval and generation",
-                        "content":  "content/l09-rag.md",
-                        "objectives":  [
-                                           "Inspect the provider response and verify the expected behavior"
-                                       ],
-                        "instructions":  [
-                                             "Select a provider and model when needed",
-                                             "Run the reviewed Python module",
-                                             "Inspect the output and local trace"
-                                         ],
-                        "prerequisites":  [
-                                              "Prepared Python environment"
-                                          ],
-                        "videoUrl":  null,
-                        "files":  [
-                                      "lessons/l09_rag.py"
-                                  ],
-                        "datasets":  [
-
-                                     ],
-                        "expectedBehaviour":  "The module reports its result or an actionable provider error.",
-                        "hints":  [
-                                      "Check provider status and selected model first."
-                                  ],
-                        "run":  {
-                                    "kind":  "pythonModule",
-                                    "module":  "lessons.l09_rag",
-                                    "args":  [
-
-                                             ],
-                                    "interactive":  false,
-                                    "requiresLlm":  true,
-                                    "requiresEmbedding":  false
-                                }
-                    },
-                    {
-                        "id":  "l09-embeddings",
-                        "title":  "09a Optional local embeddings",
-                        "content":  "content/l09-embeddings.md",
-                        "objectives":  [
-                                           "Inspect the provider response and verify the expected behavior"
-                                       ],
-                        "instructions":  [
-                                             "Select a provider and model when needed",
-                                             "Run the reviewed Python module",
-                                             "Inspect the output and local trace"
-                                         ],
-                        "prerequisites":  [
-                                              "Prepared Python environment"
-                                          ],
-                        "videoUrl":  null,
-                        "files":  [
-                                      "lessons/l09_embeddings.py"
-                                  ],
-                        "datasets":  [
-
-                                     ],
-                        "expectedBehaviour":  "The module reports its result or an actionable provider error.",
-                        "hints":  [
-                                      "Check provider status and selected model first."
-                                  ],
-                        "run":  {
-                                    "kind":  "pythonModule",
-                                    "module":  "lessons.l09_embeddings",
-                                    "args":  [
-
-                                             ],
-                                    "interactive":  false,
-                                    "requiresLlm":  false,
-                                    "requiresEmbedding":  true
-                                }
-                    },
-                    {
-                        "id":  "l10-graph",
-                        "title":  "10 Deterministic graph routing",
-                        "content":  "content/l10-graph.md",
-                        "objectives":  [
-                                           "Trace conditional graph routing"
-                                       ],
-                        "instructions":  [
-                                             "Inspect the graph",
-                                             "Run the local module"
-                                         ],
-                        "prerequisites":  [
-                                              "08 Deterministic sales data"
-                                          ],
-                        "videoUrl":  null,
-                        "files":  [
-                                      "lessons/l10_graph.py",
-                                      "lessons/l08_database.py"
-                                  ],
-                        "datasets":  [
-                                         "data/sales.csv"
-                                     ],
-                        "expectedBehaviour":  "North takes the standard route and South takes corrective review.",
-                        "hints":  [
-                                      "Compare variance against zero."
-                                  ],
-                        "run":  {
-                                    "module":  "lessons.l10_graph",
-                                    "interactive":  false,
-                                    "args":  [
-
-                                             ],
-                                    "kind":  "pythonModule"
-                                }
-                    }
-                ],
-    "runtime":  {
-                    "kind":  "python",
-                    "requirements":  "requirements-lock.txt",
-                    "imports":  [
-                                    "openai",
-                                    "pydantic",
-                                    "langgraph.graph",
-                                    "xxhash"
-                                ],
-                    "minMajorMinor":  "3.12"
-                }
+  "schemaVersion": 1,
+  "id": "agentic-ai",
+  "version": "1.0.4",
+  "title": "Agentic AI Engineering",
+  "description": "An introductory project using synthetic sales data and local Python examples.",
+  "overview": "content/overview.md",
+  "projectRoot": "project",
+  "lessons": [
+    {
+      "id": "l01-concepts",
+      "title": "01 Agentic AI concepts",
+      "content": "content/l01-concepts.md",
+      "objectives": [
+        "Distinguish a fixed workflow from an agent",
+        "Identify observations that change a plan"
+      ],
+      "instructions": [
+        "Read the concept",
+        "Inspect the synthetic dataset",
+        "Write down one decision that should change after observing a result"
+      ],
+      "prerequisites": [
+        "VS Code Desktop"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l01_concepts.py",
+        "viveka/core.py",
+        "viveka/sales.py"
+      ],
+      "datasets": [
+        "data/sales.csv"
+      ],
+      "expectedBehaviour": "A plan cites checked facts before recommendations.",
+      "hints": [
+        "Ask how the assistant knows each figure."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l01_concepts",
+        "args": [],
+        "interactive": false,
+        "requiresLlm": true
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l01_concepts.py",
+      "assessments": [
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l02-setup",
+      "title": "02 Provider setup",
+      "content": "content/l02-setup.md",
+      "objectives": [
+        "Inspect the provider response and verify the expected behavior"
+      ],
+      "instructions": [
+        "Select a provider and model when needed",
+        "Run the reviewed Python module",
+        "Inspect the output and local trace"
+      ],
+      "prerequisites": [
+        "Prepared Python environment"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l02_setup.py"
+      ],
+      "datasets": [],
+      "expectedBehaviour": "The module reports its result or an actionable provider error.",
+      "hints": [
+        "Check provider status and selected model first."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l02_setup",
+        "args": [],
+        "interactive": false,
+        "requiresLlm": true,
+        "requiresEmbedding": false
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l02_setup.py",
+      "assessments": [
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l03-api",
+      "title": "03 LLM APIs",
+      "content": "content/l03-api.md",
+      "objectives": [
+        "Inspect the provider response and verify the expected behavior"
+      ],
+      "instructions": [
+        "Select a provider and model when needed",
+        "Run the reviewed Python module",
+        "Inspect the output and local trace"
+      ],
+      "prerequisites": [
+        "Prepared Python environment"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l03_api.py"
+      ],
+      "datasets": [],
+      "expectedBehaviour": "The module reports its result or an actionable provider error.",
+      "hints": [
+        "Check provider status and selected model first."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l03_api",
+        "args": [],
+        "interactive": false,
+        "requiresLlm": true,
+        "requiresEmbedding": false
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l03_api.py",
+      "assessments": [
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l04-agent",
+      "title": "04 Building your first AI agent",
+      "content": "content/l04-agent.md",
+      "objectives": [
+        "Inspect the implementation and explain its evidence",
+        "Run the reviewed example and assess its result"
+      ],
+      "instructions": [
+        "Open the source and identify the data and control flow",
+        "Run the lesson from Viveka",
+        "Inspect output and complete the assessment"
+      ],
+      "prerequisites": [
+        "Prepared Python environment"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l04_agent.py"
+      ],
+      "datasets": [
+        "data/sales.csv"
+      ],
+      "expectedBehaviour": "The example uses verified local facts and reports errors without inventing values.",
+      "hints": [
+        "Trace inputs through the source before interpreting generated text."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l04_agent",
+        "args": [],
+        "interactive": false,
+        "requiresLlm": true
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l04_agent.py",
+      "assessments": [
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l05-tool-calling",
+      "title": "05 Tool calling",
+      "content": "content/l05-tool-calling.md",
+      "objectives": [
+        "Explain a tool request and response",
+        "Handle an unknown region"
+      ],
+      "instructions": [
+        "Open the starter file",
+        "Inspect the lookup function",
+        "Edit the response for an unknown region"
+      ],
+      "prerequisites": [
+        "01 Agentic AI concepts"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l05_tools.py",
+        "viveka/agent.py",
+        "viveka/core.py",
+        "viveka/sales.py"
+      ],
+      "datasets": [
+        "data/sales.csv"
+      ],
+      "expectedBehaviour": "The lookup reports an unknown region without inventing a value.",
+      "hints": [
+        "Check the region against the dataset before using its value."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l05_tools",
+        "args": [],
+        "interactive": false,
+        "requiresLlm": true
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l05_tools.py",
+      "assessments": [
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l06-json",
+      "title": "06 Structured JSON",
+      "content": "content/l06-json.md",
+      "objectives": [
+        "Inspect the provider response and verify the expected behavior"
+      ],
+      "instructions": [
+        "Select a provider and model when needed",
+        "Run the reviewed Python module",
+        "Inspect the output and local trace"
+      ],
+      "prerequisites": [
+        "Prepared Python environment"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l06_json.py"
+      ],
+      "datasets": [],
+      "expectedBehaviour": "The module reports its result or an actionable provider error.",
+      "hints": [
+        "Check provider status and selected model first."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l06_json",
+        "args": [],
+        "interactive": false,
+        "requiresLlm": true,
+        "requiresEmbedding": false
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l06_json.py",
+      "assessments": [
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l07-memory",
+      "title": "07 Memory",
+      "content": "content/l07-memory.md",
+      "objectives": [
+        "Inspect the provider response and verify the expected behavior"
+      ],
+      "instructions": [
+        "Select a provider and model when needed",
+        "Run the reviewed Python module",
+        "Inspect the output and local trace"
+      ],
+      "prerequisites": [
+        "Prepared Python environment"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l07_memory.py"
+      ],
+      "datasets": [],
+      "expectedBehaviour": "The module reports its result or an actionable provider error.",
+      "hints": [
+        "Check provider status and selected model first."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l07_memory",
+        "args": [],
+        "interactive": false,
+        "requiresLlm": true,
+        "requiresEmbedding": false
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l07_memory.py",
+      "assessments": [
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l08-database",
+      "title": "08 Deterministic sales data",
+      "content": "content/l08-database.md",
+      "objectives": [
+        "Read a local sales record",
+        "Compare revenue with target without a model"
+      ],
+      "instructions": [
+        "Open the starter file",
+        "Inspect the synthetic sales rows",
+        "Explain the variance for each region"
+      ],
+      "prerequisites": [
+        "05 Tool calling"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l08_database.py"
+      ],
+      "datasets": [
+        "data/sales.csv"
+      ],
+      "expectedBehaviour": "The local lookup returns the recorded revenue and its variance from target.",
+      "hints": [
+        "Subtract target from revenue to calculate variance."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l08_database",
+        "args": [],
+        "interactive": false
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l08_database.py",
+      "assessments": [
+        {
+          "id": "unit-tests",
+          "kind": "pytest",
+          "targets": [
+            "tests/test_core.py"
+          ]
+        },
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l09-rag",
+      "title": "09 Retrieval and generation",
+      "content": "content/l09-rag.md",
+      "objectives": [
+        "Inspect the provider response and verify the expected behavior"
+      ],
+      "instructions": [
+        "Select a provider and model when needed",
+        "Run the reviewed Python module",
+        "Inspect the output and local trace"
+      ],
+      "prerequisites": [
+        "Prepared Python environment"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l09_rag.py"
+      ],
+      "datasets": [],
+      "expectedBehaviour": "The module reports its result or an actionable provider error.",
+      "hints": [
+        "Check provider status and selected model first."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l09_rag",
+        "args": [],
+        "interactive": false,
+        "requiresLlm": true,
+        "requiresEmbedding": false
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l09_rag.py",
+      "assessments": [
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l09-embeddings",
+      "title": "09a Optional local embeddings",
+      "content": "content/l09-embeddings.md",
+      "objectives": [
+        "Inspect the provider response and verify the expected behavior"
+      ],
+      "instructions": [
+        "Select a provider and model when needed",
+        "Run the reviewed Python module",
+        "Inspect the output and local trace"
+      ],
+      "prerequisites": [
+        "Prepared Python environment"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l09_embeddings.py"
+      ],
+      "datasets": [],
+      "expectedBehaviour": "The module reports its result or an actionable provider error.",
+      "hints": [
+        "Check provider status and selected model first."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l09_embeddings",
+        "args": [],
+        "interactive": false,
+        "requiresLlm": false,
+        "requiresEmbedding": true
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l09_embeddings.py",
+      "assessments": [
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l10-graph",
+      "title": "10 Deterministic graph routing",
+      "content": "content/l10-graph.md",
+      "objectives": [
+        "Trace conditional graph routing"
+      ],
+      "instructions": [
+        "Inspect the graph",
+        "Run the local module"
+      ],
+      "prerequisites": [
+        "08 Deterministic sales data"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l10_graph.py",
+        "lessons/l08_database.py"
+      ],
+      "datasets": [
+        "data/sales.csv"
+      ],
+      "expectedBehaviour": "North takes the standard route and South takes corrective review.",
+      "hints": [
+        "Compare variance against zero."
+      ],
+      "run": {
+        "module": "lessons.l10_graph",
+        "interactive": false,
+        "args": [],
+        "kind": "pythonModule"
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l10_graph.py",
+      "assessments": [
+        {
+          "id": "unit-tests",
+          "kind": "pytest",
+          "targets": [
+            "tests/test_graph.py"
+          ]
+        },
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l11-multiagent",
+      "title": "11 Multi-agent communication",
+      "content": "content/l11-multiagent.md",
+      "objectives": [
+        "Inspect the implementation and explain its evidence",
+        "Run the reviewed example and assess its result"
+      ],
+      "instructions": [
+        "Open the source and identify the data and control flow",
+        "Run the lesson from Viveka",
+        "Inspect output and complete the assessment"
+      ],
+      "prerequisites": [
+        "Prepared Python environment"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l11_multiagent.py"
+      ],
+      "datasets": [
+        "data/sales.csv"
+      ],
+      "expectedBehaviour": "The example uses verified local facts and reports errors without inventing values.",
+      "hints": [
+        "Trace inputs through the source before interpreting generated text."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l11_multiagent",
+        "args": [],
+        "interactive": false,
+        "requiresLlm": true
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l11_multiagent.py",
+      "assessments": [
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l12-mcp",
+      "title": "12 MCP server integration",
+      "content": "content/l12-mcp.md",
+      "objectives": [
+        "Inspect the implementation and explain its evidence",
+        "Run the reviewed example and assess its result"
+      ],
+      "instructions": [
+        "Open the source and identify the data and control flow",
+        "Run the lesson from Viveka",
+        "Inspect output and complete the assessment"
+      ],
+      "prerequisites": [
+        "Prepared Python environment"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l12_mcp.py"
+      ],
+      "datasets": [
+        "data/sales.csv"
+      ],
+      "expectedBehaviour": "The example uses verified local facts and reports errors without inventing values.",
+      "hints": [
+        "Trace inputs through the source before interpreting generated text."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l12_mcp",
+        "args": [],
+        "interactive": false,
+        "requiresLlm": false
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l12_mcp.py",
+      "assessments": [
+        {
+          "id": "unit-tests",
+          "kind": "pytest",
+          "targets": [
+            "tests/test_core.py"
+          ]
+        },
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l13-approval",
+      "title": "13 Human-in-the-loop workflows",
+      "content": "content/l13-approval.md",
+      "objectives": [
+        "Inspect the implementation and explain its evidence",
+        "Run the reviewed example and assess its result"
+      ],
+      "instructions": [
+        "Open the source and identify the data and control flow",
+        "Run the lesson from Viveka",
+        "Inspect output and complete the assessment"
+      ],
+      "prerequisites": [
+        "Prepared Python environment"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l13_approval.py"
+      ],
+      "datasets": [
+        "data/sales.csv"
+      ],
+      "expectedBehaviour": "The example uses verified local facts and reports errors without inventing values.",
+      "hints": [
+        "Trace inputs through the source before interpreting generated text."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l13_approval",
+        "args": [],
+        "interactive": true,
+        "requiresLlm": true
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l13_approval.py",
+      "assessments": [
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l14-eval",
+      "title": "14 Agent debugging and evaluation",
+      "content": "content/l14-eval.md",
+      "objectives": [
+        "Inspect the implementation and explain its evidence",
+        "Run the reviewed example and assess its result"
+      ],
+      "instructions": [
+        "Open the source and identify the data and control flow",
+        "Run the lesson from Viveka",
+        "Inspect output and complete the assessment"
+      ],
+      "prerequisites": [
+        "Prepared Python environment"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l14_eval.py"
+      ],
+      "datasets": [
+        "data/eval_cases.json"
+      ],
+      "expectedBehaviour": "The example uses verified local facts and reports errors without inventing values.",
+      "hints": [
+        "Trace inputs through the source before interpreting generated text."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l14_eval",
+        "args": [],
+        "interactive": false,
+        "requiresLlm": true
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l14_eval.py",
+      "assessments": [
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    },
+    {
+      "id": "l15-capstone",
+      "title": "15 Complete industry capstone project",
+      "content": "content/l15-capstone.md",
+      "objectives": [
+        "Inspect the implementation and explain its evidence",
+        "Run the reviewed example and assess its result"
+      ],
+      "instructions": [
+        "Open the source and identify the data and control flow",
+        "Run the lesson from Viveka",
+        "Inspect output and complete the assessment"
+      ],
+      "prerequisites": [
+        "Prepared Python environment"
+      ],
+      "videoUrl": null,
+      "files": [
+        "lessons/l15_capstone.py"
+      ],
+      "datasets": [
+        "data/sales.csv"
+      ],
+      "expectedBehaviour": "The example uses verified local facts and reports errors without inventing values.",
+      "hints": [
+        "Trace inputs through the source before interpreting generated text."
+      ],
+      "run": {
+        "kind": "pythonModule",
+        "module": "lessons.l15_capstone",
+        "args": [
+          "--region",
+          "Bengaluru",
+          "--mcp"
+        ],
+        "interactive": true,
+        "requiresLlm": true
+      },
+      "durationMinutes": 30,
+      "reference": "reference/l15_capstone.py",
+      "assessments": [
+        {
+          "id": "review",
+          "kind": "manual",
+          "label": "Explain the observed result and verify it against supplied evidence."
+        }
+      ]
+    }
+  ],
+  "runtime": {
+    "kind": "python",
+    "requirements": "requirements-lock.txt",
+    "imports": [
+      "openai",
+      "pydantic",
+      "langgraph.graph",
+      "xxhash"
+    ],
+    "minMajorMinor": "3.12"
+  }
 }

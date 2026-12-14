@@ -55,7 +55,7 @@ export async function safeProjectFile(root: string, name: string): Promise<strin
 }
 export class PythonRuntimeProvider implements RuntimeProvider {
   private readonly active = new Map<string, { task: vscode.Task; started: number; lesson: string }>();
-  constructor(private readonly log: vscode.OutputChannel, private readonly onRunEnd?: (message: string) => void) {}
+  constructor(private readonly log: vscode.OutputChannel, private readonly onRunEnd?: (message: string, lessonId: string, exitCode: number | undefined) => void) {}
   async discover(selected?: string): Promise<Probe[]> {
     const candidates: { exe: string; prefix: string[] }[] = selected ? [{ exe: selected, prefix: [] }] : process.platform === 'win32' ? ['3.12', '3.13', '3.14', '3.15'].map(version => ({ exe: 'py', prefix: [`-${version}`] })).concat([{ exe: 'python', prefix: [] }]) : ['python3.12', 'python3.13', 'python3.14', 'python3.15', 'python3'].map(exe => ({ exe, prefix: [] }));
     const found = await Promise.all(candidates.map(async c => { try { return await probe(c.exe, c.prefix); } catch { return undefined; } }));
@@ -140,7 +140,7 @@ export class PythonRuntimeProvider implements RuntimeProvider {
       if (event.execution.task !== task) return;
       listener.dispose(); this.active.delete(root);
       this.log.appendLine(`${lesson.title}: ${event.exitCode === undefined ? 'cancelled or unknown exit' : `exit ${event.exitCode}`} after ${((Date.now() - started) / 1000).toFixed(1)}s`);
-      this.onRunEnd?.(event.exitCode === 0 ? '$(check) Viveka: run exited 0' : `$(warning) Viveka: ${event.exitCode === undefined ? 'run stopped' : `exit ${event.exitCode}`}`);
+      this.onRunEnd?.(event.exitCode === 0 ? '$(check) Viveka: run exited 0' : `$(warning) Viveka: ${event.exitCode === undefined ? 'run stopped' : `exit ${event.exitCode}`}`,lesson.id,event.exitCode);
     });
     try { await vscode.tasks.executeTask(task); } catch (error) { listener.dispose(); this.active.delete(root); throw error; }
   }
