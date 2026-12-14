@@ -1,0 +1,6 @@
+[
+  {"id":"P1","text":"Sales review: when revenue is below the monthly target, recommend a corrective action review with the regional lead."},
+  {"id":"P2","text":"Discount approval: discounts above 10 percent require finance approval before being offered to customers."},
+  {"id":"P3","text":"Report publication: sales performance reports must be reviewed by a human before publication."},
+  {"id":"P4","text":"Data privacy: exclude customer names and contact details from analytical reports."}
+]

@@ -5,6 +5,7 @@ import { Course, Lesson } from './content/catalogue';
 import { CourseTree } from './ui/courseTree';
 import { createProject, readProject } from './workspace/project';
 import { PythonRuntimeProvider } from './runtime/python';
+import { launchEnvironment, LLMProvider, OllamaProvider, OpenRouterProvider, ModelInfo, Usage } from './providers/provider';
 
 function list(items: string[]): string { return items.length ? items.map(item => `- ${item.replace(/[<>]/g, '')}`).join('\n') : '_None_'; }
 function lessonMarkdown(lesson: Lesson, body: string): string {
@@ -22,6 +23,65 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 10);
   status.text = '$(circle-outline) Viveka: environment unchecked'; status.command = 'viveka.diagnostics'; status.show(); context.subscriptions.push(status);
   const runtime = new PythonRuntimeProvider(log, message => { status.text = message; });
+  const llms: Record<'ollama'|'openrouter', LLMProvider> = { ollama: new OllamaProvider(), openrouter: new OpenRouterProvider() };
+  const providerKey = 'viveka.llm.provider';
+  const modelKey = (id: string): string => `viveka.llm.model.${id}`;
+  const secretKey = 'viveka.openrouter.key';
+  const active = (): LLMProvider | undefined => { const id = context.globalState.get<'ollama'|'openrouter'>(providerKey); return id ? llms[id] : undefined; };
+  const selectedModel = (id: string): string | undefined => context.globalState.get<string>(modelKey(id));
+  const accessKey = async (llm: LLMProvider): Promise<string | undefined> => llm.id === 'ollama' ? 'ollama' : context.secrets.get(secretKey);
+  const describe = (): string => { const llm = active(); return llm ? `${llm.id} / ${selectedModel(llm.id) ?? 'no model selected'}` : 'No LLM provider selected'; };
+  let lastUsage: { provider: string; model: string; usage: Usage } | undefined;
+  context.subscriptions.push(vscode.commands.registerCommand('viveka.selectProvider', () => report(async () => {
+    const picked = await vscode.window.showQuickPick([{ label: 'Ollama (local)', id: 'ollama' as const }, { label: 'OpenRouter (personal key; remote)', id: 'openrouter' as const }], { placeHolder: 'Select LLM provider' });
+    if (picked) { await context.globalState.update(providerKey, picked.id); void vscode.window.showInformationMessage(`Selected ${describe()}.`); }
+  })));
+  context.subscriptions.push(vscode.commands.registerCommand('viveka.configureApiKey', () => report(async () => {
+    const choice = await vscode.window.showQuickPick(['Enter or replace personal OpenRouter key', 'Forget stored key']);
+    if (choice?.startsWith('Forget')) { await context.secrets.delete(secretKey); void vscode.window.showInformationMessage('OpenRouter key forgotten.'); return; }
+    if (!choice) return;
+    const key = await vscode.window.showInputBox({ prompt: 'Personal OpenRouter API key', password: true, ignoreFocusOut: true });
+    if (key) { await context.secrets.store(secretKey, key.trim()); void vscode.window.showInformationMessage('OpenRouter key stored in VS Code SecretStorage.'); }
+  })));
+  context.subscriptions.push(vscode.commands.registerCommand('viveka.selectModel', () => report(async () => {
+    const llm = active(); if (!llm) throw new Error('Select an LLM provider first.');
+    const choices = (await llm.listModels(await accessKey(llm))).map(m => ({ label: m.id, description: llm.id === 'ollama' ? 'local' : m.free ? 'free' : m.promptPrice === undefined || m.completionPrice === undefined ? 'pricing unavailable' : `paid: $${m.promptPrice} input / $${m.completionPrice} output per token`, detail: `${m.contextLength ?? 'Unknown'} context tokens${m.tools === undefined ? '' : m.tools ? ', tools' : ', no tools'}${m.json === undefined ? '' : m.json ? ', JSON' : ', no JSON'}`, model: m }));
+    if (!choices.length) throw new Error(llm.id === 'ollama' ? 'No local models found. Pull a model with Ollama, then retry.' : 'No models returned. Check your key and provider status.');
+    const picked = await vscode.window.showQuickPick(choices, { placeHolder: 'Choose a model; paid models may charge your account' });
+    if (picked) await context.globalState.update(modelKey(llm.id), picked.model.id);
+  })));
+  context.subscriptions.push(vscode.commands.registerCommand('viveka.testProvider', () => report(async () => {
+    if (!vscode.workspace.isTrusted) throw new Error('Trust this workspace before testing a provider.');
+    const llm = active(), model = llm && selectedModel(llm.id); if (!llm || !model) throw new Error('Select an LLM provider and model first.');
+    const key = await accessKey(llm), models = await llm.listModels(key);
+    const chosen = models.find(m => m.id === model); if (!chosen) throw new Error(`Selected model ${model} is unavailable. Select a model again.`);
+    const remote = llm.id === 'openrouter';
+    const consent = await vscode.window.showWarningMessage(`Send a short test prompt to ${llm.id} / ${model}? ${remote ? 'This sends data outside your machine and may charge your personal account.' : 'This runs local inference.'}`, { modal: true }, 'Test');
+    if (consent !== 'Test') return;
+    const response = await llm.infer(model, key); if (response.usage) lastUsage = { provider: llm.id, model, usage: response.usage };
+    void vscode.window.showInformationMessage(`${llm.id} / ${model} responded: ${response.text.slice(0, 100)}. Use View Usage for provider-reported usage.`);
+  })));
+  context.subscriptions.push(vscode.commands.registerCommand('viveka.viewProviderStatus', () => report(async () => {
+    const llm = active(); if (!llm) { void vscode.window.showInformationMessage('No LLM provider selected. Deterministic lessons remain available.'); return; }
+    const key = await accessKey(llm); const list = await llm.listModels(key); const model = selectedModel(llm.id);
+    void vscode.window.showInformationMessage(`${llm.id}: reachable; ${list.length} models; selected ${model ?? 'none'}${model && !list.some(m => m.id === model) ? ' (unavailable)' : ''}.`);
+  })));
+  context.subscriptions.push(vscode.commands.registerCommand('viveka.viewUsage', () => { const u = lastUsage; void vscode.window.showInformationMessage(u ? `${u.provider} / ${u.model}: ${u.usage.promptTokens ?? '?'} input tokens, ${u.usage.completionTokens ?? '?'} output tokens, ${u.usage.cost === undefined ? 'cost not reported' : `reported cost $${u.usage.cost}`}. Lesson Python usage is recorded in local trace files.` : 'No provider test usage reported in this session. Lesson Python usage may be in local trace files.'); }));
+  context.subscriptions.push(vscode.commands.registerCommand('viveka.configureEmbeddingProvider', () => report(async () => {
+    const choice = await vscode.window.showQuickPick(['Ollama local embeddings', 'Disable optional embeddings']); if (!choice) return;
+    if (choice.startsWith('Disable')) { await context.globalState.update('viveka.embedding.model', undefined); return; }
+    const list = await llms.ollama.listModels(); const picked = await vscode.window.showQuickPick(list.map((m: ModelInfo) => m.id), { placeHolder: 'Choose a locally installed embedding model' });
+    if (picked) {
+      const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 10000);
+      try {
+        const response = await fetch('http://127.0.0.1:11434/api/embed', { method: 'POST', redirect: 'error', signal: controller.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: picked, input: ['test'] }) });
+        if (!response.ok) throw new Error('The selected model does not support Ollama embeddings. Choose an installed embedding model.');
+        const value = await response.json() as { embeddings?: unknown };
+        if (!Array.isArray(value.embeddings)) throw new Error('Ollama did not return embeddings. Choose another model.');
+        await context.globalState.update('viveka.embedding.model', picked);
+      } finally { clearTimeout(timer); }
+    }
+  })));
   const selectionKey = 'viveka.python.selected';
   async function projectRoot(): Promise<string> {
     if (!vscode.workspace.isTrusted) throw new Error('Trust this workspace before installing or running code.');
@@ -69,9 +129,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const root = await projectRoot();
     const lesson = id ? course.lessons.find(l => l.id === id) : (await vscode.window.showQuickPick(course.lessons.filter(l => l.run).map(l => ({ label: l.title, lesson: l })), { placeHolder: 'Choose a runnable lesson' }))?.lesson;
     if (!lesson?.run) throw new Error('Choose a lesson with a reviewed run entry point.');
-    const answer = await vscode.window.showWarningMessage(`Run editable ${lesson.run.module} in ${root} using the course .venv?`, { modal: true }, 'Run');
+    const llm = active(), model = llm && selectedModel(llm.id);
+    if (lesson.run.requiresLlm && (!llm || !model)) throw new Error('Select an LLM provider and model before this lesson.');
+    const embedding = context.globalState.get<string>('viveka.embedding.model');
+    if (lesson.run.requiresEmbedding && !embedding) throw new Error('Configure a local embedding model first.');
+    const key = lesson.run.requiresLlm && llm ? await accessKey(llm) : undefined;
+    if (lesson.run.requiresLlm && !key) throw new Error('Configure your personal OpenRouter key before this lesson.');
+    const answer = await vscode.window.showWarningMessage(`Run editable ${lesson.run.module} in ${root} using the course .venv? ${lesson.run.requiresLlm ? `Provider: ${describe()}. ${llm?.id === 'openrouter' ? 'Prompts, context and tool results leave this machine; inference may be paid. ' : ''}Editable Python can access the injected key. Local traces may contain input and tool metadata.` : 'No LLM credentials will be injected.'}`, { modal: true }, 'Run');
     if (answer !== 'Run') return;
-    await runtime.run(root, course, lesson); lastLesson = lesson.id; status.text = `$(play) Viveka: running ${lesson.title}`;
+    const env = launchEnvironment(process.env, lesson.run.requiresLlm ? llm : undefined, model, key);
+    if (lesson.run.requiresEmbedding && embedding) env.VIVEKA_EMBED_MODEL = embedding;
+    await runtime.run(root, course, lesson, env); lastLesson = lesson.id; status.text = `$(play) Viveka: running ${lesson.title}`;
   })));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.stopRun', () => report(async () => runtime.stop(await projectRoot()))));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.restartLesson', () => report(async () => {
@@ -98,7 +166,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     let lesson = id ? course.lessons.find(candidate => candidate.id === id) : undefined;
     if (!id) lesson = (await vscode.window.showQuickPick(course.lessons.map(candidate => ({ label: candidate.title, lesson: candidate })), { placeHolder: 'Choose a Viveka lesson' }))?.lesson;
     if (!lesson) { if (id) void vscode.window.showErrorMessage('Unknown Viveka lesson.'); return; }
-    try { await show(`/lesson/${lesson.id}`, lesson.title, lessonMarkdown(lesson, await provider.readText(course, lesson.content))); }
+    try { await show(`/lesson/${lesson.id}`, lesson.title, `**LLM:** ${describe()}\n\n${lessonMarkdown(lesson, await provider.readText(course, lesson.content))}`); }
     catch (error) { void vscode.window.showErrorMessage(`Could not open lesson: ${String(error)}`); }
   }));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.createProject', async () => {

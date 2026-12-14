@@ -22,12 +22,13 @@ export function importFailure(name: string, output: string): string {
   if (missing) return `${name} cannot import because ${missing} is missing. Run Repair Environment, then retry Check Environment.\nDetails:\n${output}`;
   return `${name} import failed. Review the traceback and repair the environment or lesson source as appropriate.\nDetails:\n${output}`;
 }
-export interface RuntimeProvider { discover(selected?: string): Promise<Probe[]>; check(root: string, course: Course): Promise<Diagnostic[]>; setup(root: string, course: Course, selected: string, repair?: boolean): Promise<void>; run(root: string, course: Course, lesson: Lesson): Promise<void>; stop(root: string): Promise<void> }
+export interface RuntimeProvider { discover(selected?: string): Promise<Probe[]>; check(root: string, course: Course): Promise<Diagnostic[]>; setup(root: string, course: Course, selected: string, repair?: boolean): Promise<void>; run(root: string, course: Course, lesson: Lesson, env?: Record<string, string | null>): Promise<void>; stop(root: string): Promise<void> }
 export const venvPython = (root: string): string => join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
 const versionCode = 'import json,sys; print(json.dumps({"executable":sys.executable,"version":"%d.%d.%d"%sys.version_info[:3]}))';
 export async function processResult(exe: string, args: string[], cwd?: string, timeout = 10000, onOutput?: (text: string) => void): Promise<{ code: number | null; output: string }> {
   return new Promise((done, fail) => {
-    const child = spawn(exe, args, { cwd, shell: false, windowsHide: true, env: { ...process.env, PYTHONNOUSERSITE: '1' } });
+    const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^VIVEKA_|.*(?:KEY|TOKEN|SECRET|PASSWORD|AUTH|CREDENTIAL)$/i.test(name)));
+    const child = spawn(exe, args, { cwd, shell: false, windowsHide: true, env: { ...cleanEnv, PYTHONNOUSERSITE: '1' } });
     let output = '';
     const timer = setTimeout(() => child.kill(), timeout);
     child.on('error', error => { clearTimeout(timer); fail(error); });
@@ -124,14 +125,14 @@ export class PythonRuntimeProvider implements RuntimeProvider {
       } else this.log.appendLine('Requirements unchanged; installation skipped.');
     }
   }
-  async run(root: string, course: Course, lesson: Lesson): Promise<void> {
+  async run(root: string, course: Course, lesson: Lesson, env?: Record<string, string | null>): Promise<void> {
     const vscode = await import('vscode');
     if (!lesson.run || !course.runtime) throw new Error('This lesson has no reviewed run entry point.');
     if (this.active.has(root)) throw new Error('A Viveka task is already running in this project.');
     await safeProjectFile(root, `${lesson.run.module.replaceAll('.', '/')}.py`);
     const p = await probe(venvPython(root));
     if (!p.compatible) throw new Error('Prepare a Python 3.12 or newer environment first.');
-    const task = new vscode.Task({ type: 'viveka', lesson: lesson.id }, vscode.TaskScope.Workspace, `Run ${lesson.title}`, 'Viveka Labs', new vscode.ProcessExecution(venvPython(root), ['-m', lesson.run.module, ...lesson.run.args], { cwd: root, env: { PYTHONNOUSERSITE: '1' } }));
+    const task = new vscode.Task({ type: 'viveka', lesson: lesson.id }, vscode.TaskScope.Workspace, `Run ${lesson.title}`, 'Viveka Labs', new vscode.ProcessExecution(venvPython(root), ['-m', lesson.run.module, ...lesson.run.args], { cwd: root, env: { ...env, PYTHONNOUSERSITE: '1' } }));
     task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: false };
     const started = Date.now(); this.active.set(root, { task, started, lesson: lesson.id });
     this.log.appendLine(`Running ${lesson.run.module} in ${root}`);

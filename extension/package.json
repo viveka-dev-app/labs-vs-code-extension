@@ -31,7 +31,14 @@
                              "onCommand:viveka.runLesson",
                              "onCommand:viveka.stopRun",
                              "onCommand:viveka.restartLesson",
-                             "onCommand:viveka.viewExecutionLogs"
+                             "onCommand:viveka.viewExecutionLogs",
+                             "onCommand:viveka.selectProvider",
+                             "onCommand:viveka.configureApiKey",
+                             "onCommand:viveka.selectModel",
+                             "onCommand:viveka.testProvider",
+                             "onCommand:viveka.configureEmbeddingProvider",
+                             "onCommand:viveka.viewProviderStatus",
+                             "onCommand:viveka.viewUsage"
                          ],
     "contributes":  {
                         "viewsContainers":  {
@@ -99,6 +106,34 @@
                                          {
                                              "command":  "viveka.viewExecutionLogs",
                                              "title":  "Viveka Labs: View Execution Logs"
+                                         },
+                                         {
+                                             "command":  "viveka.selectProvider",
+                                             "title":  "Viveka Labs: Select LLM Provider"
+                                         },
+                                         {
+                                             "command":  "viveka.configureApiKey",
+                                             "title":  "Viveka Labs: Configure API Key"
+                                         },
+                                         {
+                                             "command":  "viveka.selectModel",
+                                             "title":  "Viveka Labs: Select Model"
+                                         },
+                                         {
+                                             "command":  "viveka.testProvider",
+                                             "title":  "Viveka Labs: Test Connection"
+                                         },
+                                         {
+                                             "command":  "viveka.configureEmbeddingProvider",
+                                             "title":  "Viveka Labs: Configure Embedding Provider"
+                                         },
+                                         {
+                                             "command":  "viveka.viewProviderStatus",
+                                             "title":  "Viveka Labs: View Provider Status"
+                                         },
+                                         {
+                                             "command":  "viveka.viewUsage",
+                                             "title":  "Viveka Labs: View Usage"
                                          }
                                      ]
                     },

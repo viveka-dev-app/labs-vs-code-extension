@@ -12,6 +12,7 @@ export async function run(): Promise<void> {
   assert.ok(commands.includes('viveka.createProject'));
   assert.ok(commands.includes('viveka.openProject'));
   for (const command of ['selectPython','prepareEnvironment','diagnostics','repairEnvironment','runLesson','stopRun','restartLesson','viewExecutionLogs']) assert.ok(commands.includes(`viveka.${command}`));
+  for (const command of ['selectProvider','configureApiKey','selectModel','testProvider','configureEmbeddingProvider','viewProviderStatus','viewUsage']) assert.ok(commands.includes(`viveka.${command}`));
   await vscode.commands.executeCommand('viveka.openLesson', 'l01-concepts');
   const lesson = await vscode.workspace.openTextDocument(vscode.Uri.from({ scheme: 'viveka-lesson', path: '/lesson/l01-concepts' }));
   assert.match(lesson.getText(), /Agentic AI concepts/);
