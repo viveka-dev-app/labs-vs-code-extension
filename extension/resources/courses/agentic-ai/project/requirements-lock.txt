@@ -1,0 +1,4 @@
+# Direct versions observed in the author's evolved workspace on 14 December 2026.
+# Transitive dependencies remain resolver selected; a fully hashed cross-platform lock is pending.
+langgraph==1.3.3
+xxhash==4.1.0

@@ -1,83 +1,123 @@
 {
-  "name": "viveka-labs",
-  "displayName": "Viveka Labs",
-  "description": "Local-first learning in VS Code",
-  "version": "0.0.1",
-  "publisher": "viveka-labs-local",
-  "private": true,
-  "engines": {
-    "vscode": "^1.100.0"
-  },
-  "main": "./out/extension.js",
-  "extensionKind": [
-    "ui"
-  ],
-  "capabilities": {
-    "untrustedWorkspaces": {
-      "supported": "limited",
-      "description": "The bundled course catalogue and lessons are available read-only."
-    }
-  },
-  "activationEvents": [
-    "onView:viveka.courses",
-    "onCommand:viveka.openCourse",
-    "onCommand:viveka.openLesson",
-    "onCommand:viveka.createProject",
-    "onCommand:viveka.openProject"
-  ],
-  "contributes": {
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "viveka",
-          "title": "Viveka Labs",
-          "icon": "media/viveka.svg"
-        }
-      ]
-    },
-    "views": {
-      "viveka": [
-        {
-          "id": "viveka.courses",
-          "name": "Courses"
-        }
-      ]
-    },
-    "commands": [
-      {
-        "command": "viveka.openCourse",
-        "title": "Viveka Labs: Open Course"
-      },
-      {
-        "command": "viveka.openLesson",
-        "title": "Viveka Labs: Open Lesson"
-      },
-      {
-        "command": "viveka.createProject",
-        "title": "Viveka Labs: Create Project"
-      },
-      {
-        "command": "viveka.openProject",
-        "title": "Viveka Labs: Open Project"
-      }
-    ]
-  },
-  "scripts": {
-    "compile": "tsc -p .",
-    "lint": "eslint src",
-    "test:unit": "npm run compile && node --test out/test/unit/*.test.js",
-    "test:integration": "npm run compile && node ./out/test/runTest.js"
-  },
-  "devDependencies": {
-    "@eslint/js": "9.39.1",
-    "@types/node": "22.15.30",
-    "@types/vscode": "1.100.0",
-    "@vscode/test-electron": "2.5.2",
-    "eslint": "9.39.1",
-    "typescript": "5.8.3",
-    "typescript-eslint": "8.34.1"
-  },
-  "dependencies": {
-    "ajv": "8.17.1"
-  }
+    "name":  "viveka-labs",
+    "displayName":  "Viveka Labs",
+    "description":  "Local-first learning in VS Code",
+    "version":  "0.0.1",
+    "publisher":  "viveka-labs-local",
+    "private":  true,
+    "engines":  {
+                    "vscode":  "^1.100.0"
+                },
+    "main":  "./out/extension.js",
+    "extensionKind":  [
+                          "ui"
+                      ],
+    "capabilities":  {
+                         "untrustedWorkspaces":  {
+                                                     "supported":  "limited",
+                                                     "description":  "The bundled course catalogue and lessons are available read-only."
+                                                 }
+                     },
+    "activationEvents":  [
+                             "onView:viveka.courses",
+                             "onCommand:viveka.openCourse",
+                             "onCommand:viveka.openLesson",
+                             "onCommand:viveka.createProject",
+                             "onCommand:viveka.openProject",
+                             "onCommand:viveka.selectPython",
+                             "onCommand:viveka.prepareEnvironment",
+                             "onCommand:viveka.diagnostics",
+                             "onCommand:viveka.repairEnvironment",
+                             "onCommand:viveka.runLesson",
+                             "onCommand:viveka.stopRun",
+                             "onCommand:viveka.restartLesson",
+                             "onCommand:viveka.viewExecutionLogs"
+                         ],
+    "contributes":  {
+                        "viewsContainers":  {
+                                                "activitybar":  [
+                                                                    {
+                                                                        "id":  "viveka",
+                                                                        "title":  "Viveka Labs",
+                                                                        "icon":  "media/viveka.svg"
+                                                                    }
+                                                                ]
+                                            },
+                        "views":  {
+                                      "viveka":  [
+                                                     {
+                                                         "id":  "viveka.courses",
+                                                         "name":  "Courses"
+                                                     }
+                                                 ]
+                                  },
+                        "commands":  [
+                                         {
+                                             "command":  "viveka.openCourse",
+                                             "title":  "Viveka Labs: Open Course"
+                                         },
+                                         {
+                                             "command":  "viveka.openLesson",
+                                             "title":  "Viveka Labs: Open Lesson"
+                                         },
+                                         {
+                                             "command":  "viveka.createProject",
+                                             "title":  "Viveka Labs: Create Project"
+                                         },
+                                         {
+                                             "command":  "viveka.openProject",
+                                             "title":  "Viveka Labs: Open Project"
+                                         },
+                                         {
+                                             "command":  "viveka.selectPython",
+                                             "title":  "Viveka Labs: Select Python Interpreter"
+                                         },
+                                         {
+                                             "command":  "viveka.prepareEnvironment",
+                                             "title":  "Viveka Labs: Setup Environment"
+                                         },
+                                         {
+                                             "command":  "viveka.diagnostics",
+                                             "title":  "Viveka Labs: Check Environment"
+                                         },
+                                         {
+                                             "command":  "viveka.repairEnvironment",
+                                             "title":  "Viveka Labs: Repair Environment"
+                                         },
+                                         {
+                                             "command":  "viveka.runLesson",
+                                             "title":  "Viveka Labs: Run Lesson"
+                                         },
+                                         {
+                                             "command":  "viveka.stopRun",
+                                             "title":  "Viveka Labs: Stop Execution"
+                                         },
+                                         {
+                                             "command":  "viveka.restartLesson",
+                                             "title":  "Viveka Labs: Restart Lesson"
+                                         },
+                                         {
+                                             "command":  "viveka.viewExecutionLogs",
+                                             "title":  "Viveka Labs: View Execution Logs"
+                                         }
+                                     ]
+                    },
+    "scripts":  {
+                    "compile":  "tsc -p .",
+                    "lint":  "eslint src",
+                    "test:unit":  "npm run compile \u0026\u0026 node --test out/test/unit/*.test.js",
+                    "test:integration":  "npm run compile \u0026\u0026 node ./out/test/runTest.js"
+                },
+    "devDependencies":  {
+                            "@eslint/js":  "9.39.1",
+                            "@types/node":  "22.15.30",
+                            "@types/vscode":  "1.100.0",
+                            "@vscode/test-electron":  "2.5.2",
+                            "eslint":  "9.39.1",
+                            "typescript":  "5.8.3",
+                            "typescript-eslint":  "8.34.1"
+                        },
+    "dependencies":  {
+                         "ajv":  "8.17.1"
+                     }
 }

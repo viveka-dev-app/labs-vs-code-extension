@@ -5,10 +5,10 @@ import { contentPath, loadBundledCourse, parseCourse } from '../../content/catal
 import { BundledContentProvider } from '../../content/bundled';
 
 const root = join(__dirname, '..', '..', '..', 'resources', 'courses', 'agentic-ai');
-test('bundled manifest has three ordered lessons and reviewed files', async () => {
+test('bundled manifest has ordered lessons and reviewed files', async () => {
   const course = loadBundledCourse(root);
-  assert.deepEqual(course.lessons.map(l => l.id), ['l01-concepts', 'l05-tool-calling', 'l08-database']);
-  assert.equal((await new BundledContentProvider(root).projectFiles(course)).length, 5);
+  assert.deepEqual(course.lessons.map(l => l.id), ['l01-concepts', 'l05-tool-calling', 'l08-database', 'l10-graph']);
+  assert.equal((await new BundledContentProvider(root).projectFiles(course)).length, 7);
 });
 test('malformed, future, duplicate and missing fields fail', () => {
   const course = loadBundledCourse(root);

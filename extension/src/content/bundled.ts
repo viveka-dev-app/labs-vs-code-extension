@@ -15,6 +15,7 @@ export class BundledContentProvider implements ContentProvider {
     const files: { path: string; data: Buffer }[] = [];
     const visit = (dir: string): void => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === '__pycache__' || entry.name === '.venv' || entry.name.endsWith('.pyc')) continue;
         const path = join(dir, entry.name);
         const name = safeRelative(relative(base, path).replaceAll('\\', '/'));
         if (entry.isSymbolicLink()) throw new Error(`Symlink not permitted: ${name}`);
@@ -27,6 +28,7 @@ export class BundledContentProvider implements ContentProvider {
     };
     visit(base);
     for (const lesson of course.lessons) for (const name of [...lesson.files, ...lesson.datasets]) if (!files.some(f => f.path === name)) throw new Error(`Missing project asset: ${name}`);
+    if (course.runtime?.requirements && !files.some(f => f.path === course.runtime?.requirements)) throw new Error('Missing requirements file.');
     return files;
   }
 }

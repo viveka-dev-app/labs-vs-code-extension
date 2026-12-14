@@ -10,3 +10,8 @@ def sales_for(region: str) -> dict[str, int] | None:
                 revenue = int(row["revenue"])
                 return {"revenue": revenue, "variance": revenue - int(row["target"])}
     return None
+
+
+if __name__ == "__main__":
+    for region in ("North", "South"):
+        print(region, sales_for(region))
