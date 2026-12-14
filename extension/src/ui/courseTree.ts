@@ -16,6 +16,7 @@ export class CourseTree implements vscode.TreeDataProvider<Node> {
   getTreeItem(element: Node): vscode.TreeItem {
     const item = new vscode.TreeItem(element.kind === 'course' ? element.course.title : element.lesson.title, element.kind === 'course' ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None);
     item.id = element.kind === 'course' ? element.course.id : `${element.course.id}/${element.lesson.id}`;
+    item.contextValue = element.kind === 'course' ? 'viveka.course' : 'viveka.lesson';
     item.description = element.kind === 'course' ? `${element.course.version}${this.progress?` · ${completionPercentage(element.course,this.progress)}%`:''}` : this.progress ? lessonProgress(this.progress,element.lesson).status : undefined;
     if(element.kind==='lesson') item.iconPath = new vscode.ThemeIcon(this.progress && lessonProgress(this.progress,element.lesson).status==='completed'?'pass':'circle-outline');
     item.command = { command: element.kind === 'course' ? 'viveka.openCourse' : 'viveka.openLesson', title: 'Open', arguments: [element.kind === 'course' ? element.course.id : element.lesson.id] };

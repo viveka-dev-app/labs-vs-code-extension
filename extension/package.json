@@ -50,7 +50,9 @@
     "onCommand:viveka.markComplete",
     "onCommand:viveka.courseProgress",
     "onCommand:viveka.resetProgress",
-    "onCommand:viveka.resetLesson"
+    "onCommand:viveka.resetLesson",
+    "onCommand:viveka.openArtifacts",
+    "onCommand:viveka.runTreeLesson"
   ],
   "contributes": {
     "viewsContainers": {
@@ -81,7 +83,8 @@
       },
       {
         "command": "viveka.createProject",
-        "title": "Viveka Labs: Create Project"
+        "title": "Viveka Labs: Create Project",
+        "icon": "$(new-folder)"
       },
       {
         "command": "viveka.openProject",
@@ -149,7 +152,8 @@
       },
       {
         "command": "viveka.continueLearning",
-        "title": "Viveka Labs: Continue Learning"
+        "title": "Viveka Labs: Continue Learning",
+        "icon": "$(play-circle)"
       },
       {
         "command": "viveka.previousLesson",
@@ -185,7 +189,8 @@
       },
       {
         "command": "viveka.courseProgress",
-        "title": "Viveka Labs: Course Progress"
+        "title": "Viveka Labs: Course Progress",
+        "icon": "$(graph)"
       },
       {
         "command": "viveka.resetProgress",
@@ -194,8 +199,44 @@
       {
         "command": "viveka.resetLesson",
         "title": "Viveka Labs: Reset Lesson With Backup"
+      },
+      {
+        "command": "viveka.openArtifacts",
+        "title": "Viveka Labs: Open Artifacts",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "viveka.runTreeLesson",
+        "title": "Viveka Labs: Run Lesson",
+        "icon": "$(play)"
       }
-    ]
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "viveka.continueLearning",
+          "when": "view == viveka.courses",
+          "group": "navigation@1"
+        },
+        {
+          "command": "viveka.createProject",
+          "when": "view == viveka.courses && isWorkspaceTrusted",
+          "group": "navigation@2"
+        },
+        {
+          "command": "viveka.courseProgress",
+          "when": "view == viveka.courses",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "viveka.runTreeLesson",
+          "when": "view == viveka.courses && viewItem == viveka.lesson && isWorkspaceTrusted",
+          "group": "inline@1"
+        }
+      ]
+    }
   },
   "scripts": {
     "compile": "tsc -p .",
@@ -213,6 +254,8 @@
     "typescript-eslint": "8.34.1"
   },
   "dependencies": {
-    "ajv": "8.17.1"
+    "@types/markdown-it": "14.1.2",
+    "ajv": "8.17.1",
+    "markdown-it": "14.1.0"
   }
 }
