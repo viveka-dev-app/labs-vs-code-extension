@@ -9,8 +9,16 @@ export async function run(): Promise<void> {
   const commands = await vscode.commands.getCommands(true);
   assert.ok(commands.includes('viveka.openCourse'));
   assert.ok(commands.includes('viveka.openLesson'));
+  assert.ok(commands.includes('viveka.createProject'));
+  assert.ok(commands.includes('viveka.openProject'));
   await vscode.commands.executeCommand('viveka.openLesson', 'l01-concepts');
-  assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /Agentic AI concepts/);
+  const lesson = await vscode.workspace.openTextDocument(vscode.Uri.from({ scheme: 'viveka-lesson', path: '/lesson/l01-concepts' }));
+  assert.match(lesson.getText(), /Agentic AI concepts/);
+  assert.match(lesson.getText(), /Starter files/);
+  await vscode.commands.executeCommand('viveka.openLesson', 'l08-database');
+  const databaseLesson = await vscode.workspace.openTextDocument(vscode.Uri.from({ scheme: 'viveka-lesson', path: '/lesson/l08-database' }));
+  assert.match(databaseLesson.getText(), /Deterministic sales data/);
   await vscode.commands.executeCommand('viveka.openCourse');
-  assert.match(vscode.window.activeTextEditor?.document.getText() ?? '', /This bundled preview introduces two ideas/);
+  const overview = await vscode.workspace.openTextDocument(vscode.Uri.from({ scheme: 'viveka-lesson', path: '/course/agentic-ai' }));
+  assert.match(overview.getText(), /Agentic AI Engineering/);
 }

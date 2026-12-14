@@ -1,12 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "agentic-ai",
-  "version": "0.0.1",
+  "version": "1.0.1",
   "title": "Agentic AI Engineering",
-  "description": "A small introductory fixture for the Viveka Labs extension.",
+  "description": "An introductory project using synthetic sales data and local Python examples.",
   "overview": "content/overview.md",
+  "projectRoot": "project",
   "lessons": [
-    { "id": "l01-concepts", "title": "01 Agentic AI concepts", "content": "content/l01-concepts.md" },
-    { "id": "l02-tools", "title": "02 Tools and observations", "content": "content/l02-tools.md" }
+    { "id": "l01-concepts", "title": "01 Agentic AI concepts", "content": "content/l01-concepts.md", "objectives": ["Distinguish a fixed workflow from an agent", "Identify observations that change a plan"], "instructions": ["Read the concept", "Inspect the synthetic dataset", "Write down one decision that should change after observing a result"], "prerequisites": ["VS Code Desktop"], "videoUrl": null, "files": ["README.md"], "datasets": ["data/sales.csv"], "expectedBehaviour": "A plan cites checked facts before recommendations.", "hints": ["Ask how the assistant knows each figure."] },
+    { "id": "l05-tool-calling", "title": "05 Tool calling", "content": "content/l05-tool-calling.md", "objectives": ["Explain a tool request and response", "Handle an unknown region"], "instructions": ["Open the starter file", "Inspect the lookup function", "Edit the response for an unknown region"], "prerequisites": ["01 Agentic AI concepts"], "videoUrl": null, "files": ["lessons/l05_tools.py"], "datasets": ["data/sales.csv"], "expectedBehaviour": "The lookup reports an unknown region without inventing a value.", "hints": ["Check the region against the dataset before using its value."] },
+    { "id": "l08-database", "title": "08 Deterministic sales data", "content": "content/l08-database.md", "objectives": ["Read a local sales record", "Compare revenue with target without a model"], "instructions": ["Open the starter file", "Inspect the synthetic sales rows", "Explain the variance for each region"], "prerequisites": ["05 Tool calling"], "videoUrl": null, "files": ["lessons/l08_database.py"], "datasets": ["data/sales.csv"], "expectedBehaviour": "The local lookup returns the recorded revenue and its variance from target.", "hints": ["Subtract target from revenue to calculate variance."] }
   ]
 }

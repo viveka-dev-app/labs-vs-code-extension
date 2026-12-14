@@ -1,5 +1,23 @@
 # Development status
 
+## M1 completion — 14 December 2026
+
+**Selected milestone:** M1 — Course Content and Project Workspace Management. M0 was reviewed first: the existing status recorded successful build, lint, unit and extension-host checks, including live palette tests. The current M0 code and tree were inspected; no unrelated changes were present before implementation.
+
+**Implemented:** A schema-versioned, SemVer course manifest validated with pinned Ajv 8.17.1 and semantic checks for duplicate IDs, bounded size, paths and YouTube HTTPS URLs. A generic asynchronous `ContentProvider` and bundled adapter validate content and project assets on load. The tree and commands use the manifest. A VS Code theme-compatible Markdown preview renders structured objectives, instructions, prerequisites, video link when present, starter files, datasets, expected behaviour, hints and lesson body. Three reference lessons (01, 05, 08) and a small cumulative synthetic starter project are bundled. `viveka.createProject` requires a trusted workspace and an empty local folder, writes files exclusively and records `.viveka/project.json`; `viveka.openProject` validates the identity. No execution or network calls were added.
+
+**Changed files:** `extension/src/content/`, `extension/src/workspace/project.ts`, `extension/src/extension.ts`, tests under `extension/src/test/`, `extension/package.json`, `extension/package-lock.json`, `extension/resources/courses/agentic-ai/`, `extension/README.md`, and `docs/adr/0001-m1-content-and-preview.md`. The content source and preview decision is recorded in the ADR. An evolved course workspace was subsequently located at `D:\Viveka\ai-course\Viveka_Labs_Agentic_AI_Source_Workspace\viveka_course`. Its lessons 01, 05 and 08 were inspected. The bundled lessons are simplified original reference material, not a migration of the full course. Lesson 08 and the manifest were corrected to match the source's deterministic sales-data topic; package version became 1.0.1.
+
+**Commands and actual results (from `extension/`):** `npm.cmd ci --cache .npm-cache --ignore-scripts` passed (165 packages; npm reported eight moderate advisories). `npm.cmd run compile` passed. `npm.cmd run lint` passed. `npm.cmd run test:unit` passed (6 tests, 0 failed/skipped), covering good/bad manifests, traversal and URL rejection, second course shape, Unicode project path and edit preservation. `npm.cmd run test:integration` passed after the final code change in the unsandboxed Windows VS Code 1.150.0 host (exit 0); it checked activation, four command registrations and actual virtual lesson/overview content. The first sandboxed integration attempt was blocked by Windows AppContainer ACL access to the downloaded VS Code runtime; no security control was disabled.
+
+**Outstanding:** A copy interrupted by I/O failure may leave a partial folder; the command will refuse to write into it on retry, so the learner must inspect it and choose a fresh empty folder. macOS and clean VSIX checks remain for release. The npm advisories need review before release. No local import, Python setup, runner, provider, backend, progress or assessment was implemented.
+
+**Live manual check — 14 December 2026:** F5 launched the Extension Development Host. The Viveka activity view displayed the ordered three-lesson tree. Selecting lesson 05 showed the rendered Markdown headings, objectives, prerequisites, instructions, file and dataset lists, expected behaviour, hints and body. The **Create Project** command selected a new empty `D:\Viveka\tests\m1-self-test` folder, copied six files including `.viveka/project.json`, and opened the folder. A marker edit to `lessons/l05_tools.py` survived **Open Project**, and the project ID remained unchanged. This check ran against package 1.0.0 before the lesson-08 correction; it is a disposable test project and will not match final package 1.0.1. The pre-existing `D:\Viveka\tests\1` project was untouched.
+
+After the reference correction, compile, lint and all 6 unit tests passed again. The extension-host integration test passed (exit 0) and now checks lesson 08 content. A direct identity check rejected the prior 1.0.0 disposable project against the final 1.0.1 package, as intended. The final package's create/open dialogs were not repeated visually; the file copy path is covered by the final unit run.
+
+**Next recommended milestone:** M2, after product-owner review of M1.
+
 **Date:** 13 December 2026  
 **Selected milestone:** M0 — Foundation
 

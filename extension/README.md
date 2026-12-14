@@ -1,7 +1,9 @@
-# Viveka Labs extension (M0)
+# Viveka Labs extension (M1)
 
-Open the repository root in VS Code Desktop. Press **F5** and choose **Run Viveka Labs Extension**. In the Extension Development Host, select the Viveka Labs activity icon, expand the course, and open either lesson. The course overview and lessons are bundled Markdown shown in the native editor. The catalogue is available without a workspace folder or network service.
+Open the repository root in VS Code Desktop. Press **F5** and select **Run Viveka Labs Extension**. Open the Viveka Labs activity view. Select a lesson to see its Markdown preview using the VS Code theme. The package works offline.
 
-Development uses Node 26.10.0 here and targets VS Code 1.100 or newer. Dependency versions are pinned in `package.json` and `package-lock.json`. From `extension/`, run `npm.cmd ci`, `npm.cmd run compile`, `npm.cmd run lint`, `npm.cmd run test:unit`, and `npm.cmd run test:integration`. On machines where `npm` works normally, `npm` can replace `npm.cmd`.
+Use **Viveka Labs: Create Project** and select an empty local folder. The extension copies the reviewed starter assets and records `.viveka/project.json`, then opens the folder. **Viveka Labs: Open Project** validates that identity before opening a prior project. Creation refuses any nonempty folder, so it does not merge or overwrite student edits. If a copy fails partway, choose a new empty folder; inspect the partial folder before deleting anything.
 
-M0 is read-only. Project creation, execution, providers, progress and full course migration belong to later milestones.
+Development uses Node 26.10.0 here and targets VS Code 1.100 or newer. Dependencies are pinned in `package.json` and `package-lock.json`. From `extension/`, run `npm.cmd ci`, `npm.cmd run compile`, `npm.cmd run lint`, `npm.cmd run test:unit`, and `npm.cmd run test:integration`.
+
+This milestone contains reading and editable starter files only. It does not run Python, configure providers or record progress.
