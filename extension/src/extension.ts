@@ -35,6 +35,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const lesson = course?.lessons.find(l => l.id === lessonId);
     if (lesson?.videoUrl === url) await vscode.env.openExternal(vscode.Uri.parse(url));
   });
+  context.subscriptions.push(vscode.window.registerWebviewViewProvider(LessonPanel.viewId,panel,{webviewOptions:{retainContextWhenHidden:true}}));
   async function progress() { if (!course) throw new Error('Course unavailable.'); const root=await projectRoot(); const identity=await readProject(root,course); return progressRepo.load(course,identity.projectId); }
   async function selectedLesson(id?: string) { if (!course) throw new Error('Course unavailable.'); let last: string|undefined; try{last=(await progress()).lastLesson;}catch{/* first lesson remains available without a project */}return course.lessons.find(l=>l.id===(id??panel.currentLessonId??last)) ?? course.lessons[0]; }
   async function saveProgress(record: Awaited<ReturnType<typeof progress>>) { await progressRepo.save(record); tree.setProgress(record); if(panel.currentLessonId) await refreshLessonPanel(false); }
@@ -43,7 +44,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     let record: Awaited<ReturnType<typeof progress>>|undefined;
     try{record=await progress();}catch{/* read-only catalogue */}
     const hints=context.workspaceState.get<number>(`viveka.hint.${course.version}.${lesson.id}`)??0;
-    panel.show(course,lesson,await provider.readText(course,lesson.content),{projectReady:!!record,trusted:vscode.workspace.isTrusted,provider:describe(),progress:record,revealedHints:hints},reveal);
+    await panel.show(course,lesson,await provider.readText(course,lesson.content),{projectReady:!!record,trusted:vscode.workspace.isTrusted,provider:describe(),progress:record,revealedHints:hints},reveal);
   }
   const log = vscode.window.createOutputChannel('Viveka Labs Execution');
   context.subscriptions.push(log);
@@ -201,7 +202,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       try { record=await progress(); record.lastLesson=lesson.id; const p=lessonProgress(record,lesson); if(p.status==='notStarted')p.status='inProgress'; p.updatedAt=new Date().toISOString(); record.lessons[lesson.id]=p; await saveProgress(record); } catch { /* catalogue remains readable without a project */ }
       const body=await provider.readText(course,lesson.content);
       documents.set(`/lesson/${lesson.id}`,lessonMarkdown(lesson,body));
-      panel.show(course,lesson,body,{projectReady:!!record,trusted:vscode.workspace.isTrusted,provider:describe(),progress:record,revealedHints:context.workspaceState.get<number>(`viveka.hint.${course.version}.${lesson.id}`)??0});
+      await panel.show(course,lesson,body,{projectReady:!!record,trusted:vscode.workspace.isTrusted,provider:describe(),progress:record,revealedHints:context.workspaceState.get<number>(`viveka.hint.${course.version}.${lesson.id}`)??0});
     }    catch (error) { void vscode.window.showErrorMessage(`Could not open lesson: ${String(error)}`); }
   }));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.createProject', async () => {

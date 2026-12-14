@@ -31,13 +31,36 @@ export function renderLessonHtml(course: Course, lesson: Lesson, body: string, s
   <nav class="actions" aria-label="Lesson navigation">${button('previousLesson',prev?'Previous lesson':'First lesson',!prev,true)}${button('nextLesson',next?'Next lesson':'Final lesson',!next)}</nav>
   <script nonce="${nonce}">const api=acquireVsCodeApi();document.addEventListener('click',event=>{const target=event.target;if(!(target instanceof Element))return;const button=target.closest('button[data-action]');if(button&&!button.disabled){api.postMessage({type:'action',action:button.dataset.action,lessonId:${JSON.stringify(lesson.id)}});return}const link=target.closest('a[href]');if(link){event.preventDefault();api.postMessage({type:'video',url:link.getAttribute('href'),lessonId:${JSON.stringify(lesson.id)}})}});</script></body></html>`;
 }
-export class LessonPanel {
-  private panel?: vscode.WebviewPanel;
-  private lessonId?: string;
+export class LessonPanel implements vscode.WebviewViewProvider {
+  static readonly viewId = 'viveka.lessonGuide';
+  private view?: vscode.WebviewView;
+  private current?: {course: Course; lesson: Lesson; body: string; state: LessonViewState};
   constructor(private readonly onAction: (action: string, lessonId: string) => Promise<void>, private readonly onVideo: (url: string, lessonId: string) => Promise<void>) {}
-  show(course: Course, lesson: Lesson, body: string, state: LessonViewState, reveal = true): void {
-    if(!this.panel){this.panel=vscode.window.createWebviewPanel('viveka.lesson',lesson.title,vscode.ViewColumn.Active,{enableScripts:true,retainContextWhenHidden:true,localResourceRoots:[]});this.panel.onDidDispose(()=>{this.panel=undefined;this.lessonId=undefined});this.panel.webview.onDidReceiveMessage((message: unknown)=>{if(!message||typeof message!=='object')return;const m=message as Record<string,unknown>;if(m.lessonId!==this.lessonId)return;if(m.type==='action'&&typeof m.action==='string'&&lessonActions.has(m.action))void this.onAction(m.action,this.lessonId!);if(m.type==='video'&&typeof m.url==='string')void this.onVideo(m.url,this.lessonId!);});}
-    this.lessonId=lesson.id;this.panel.title=lesson.title;const nonce=randomBytes(16).toString('hex');this.panel.webview.html=renderLessonHtml(course,lesson,body,state,nonce);if(reveal)this.panel.reveal(vscode.ViewColumn.Active,true);
+  resolveWebviewView(view: vscode.WebviewView): void {
+    this.view=view;
+    view.webview.options={enableScripts:true,localResourceRoots:[]};
+    view.onDidDispose(()=>{if(this.view===view)this.view=undefined;});
+    view.webview.onDidReceiveMessage((message: unknown)=>{
+      if(!message||typeof message!=='object')return;
+      const m=message as Record<string,unknown>, lessonId=this.current?.lesson.id;
+      if(!lessonId||m.lessonId!==lessonId)return;
+      if(m.type==='action'&&typeof m.action==='string'&&lessonActions.has(m.action))void this.onAction(m.action,lessonId).catch(error=>void vscode.window.showErrorMessage(String(error)));
+      if(m.type==='video'&&typeof m.url==='string')void this.onVideo(m.url,lessonId).catch(error=>void vscode.window.showErrorMessage(String(error)));
+    });
+    this.render();
   }
-  get currentLessonId(): string|undefined{return this.lessonId;}
+  private render(): void {
+    if(!this.view)return;
+    const current=this.current;
+    this.view.webview.html=current?renderLessonHtml(current.course,current.lesson,current.body,current.state,randomBytes(16).toString('hex')):'<!doctype html><html lang="en"><body><p>Select a lesson in the Viveka Labs course explorer.</p></body></html>';
+  }
+  async show(course: Course, lesson: Lesson, body: string, state: LessonViewState, reveal = true): Promise<void> {
+    this.current={course,lesson,body,state};
+    this.render();
+    if(reveal){
+      if(this.view)this.view.show(true);
+      else await vscode.commands.executeCommand(`${LessonPanel.viewId}.focus`);
+    }
+  }
+  get currentLessonId(): string|undefined{return this.current?.lesson.id;}
 }

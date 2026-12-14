@@ -1,261 +1,268 @@
 {
-  "name": "viveka-labs",
-  "displayName": "Viveka Labs",
-  "description": "Local-first learning in VS Code",
-  "version": "0.0.1",
-  "publisher": "viveka-labs-local",
-  "private": true,
-  "engines": {
-    "vscode": "^1.100.0"
-  },
-  "main": "./out/extension.js",
-  "extensionKind": [
-    "ui"
-  ],
-  "capabilities": {
-    "untrustedWorkspaces": {
-      "supported": "limited",
-      "description": "The bundled course catalogue and lessons are available read-only."
-    }
-  },
-  "activationEvents": [
-    "onView:viveka.courses",
-    "onCommand:viveka.openCourse",
-    "onCommand:viveka.openLesson",
-    "onCommand:viveka.createProject",
-    "onCommand:viveka.openProject",
-    "onCommand:viveka.selectPython",
-    "onCommand:viveka.prepareEnvironment",
-    "onCommand:viveka.diagnostics",
-    "onCommand:viveka.repairEnvironment",
-    "onCommand:viveka.runLesson",
-    "onCommand:viveka.stopRun",
-    "onCommand:viveka.restartLesson",
-    "onCommand:viveka.viewExecutionLogs",
-    "onCommand:viveka.selectProvider",
-    "onCommand:viveka.configureApiKey",
-    "onCommand:viveka.selectModel",
-    "onCommand:viveka.testProvider",
-    "onCommand:viveka.configureEmbeddingProvider",
-    "onCommand:viveka.viewProviderStatus",
-    "onCommand:viveka.viewUsage",
-    "onCommand:viveka.continueLearning",
-    "onCommand:viveka.previousLesson",
-    "onCommand:viveka.nextLesson",
-    "onCommand:viveka.openSource",
-    "onCommand:viveka.viewReference",
-    "onCommand:viveka.revealHint",
-    "onCommand:viveka.assessLesson",
-    "onCommand:viveka.runChecks",
-    "onCommand:viveka.markComplete",
-    "onCommand:viveka.courseProgress",
-    "onCommand:viveka.resetProgress",
-    "onCommand:viveka.resetLesson",
-    "onCommand:viveka.openArtifacts",
-    "onCommand:viveka.runTreeLesson"
-  ],
-  "contributes": {
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "viveka",
-          "title": "Viveka Labs",
-          "icon": "media/viveka.svg"
-        }
-      ]
-    },
-    "views": {
-      "viveka": [
-        {
-          "id": "viveka.courses",
-          "name": "Courses"
-        }
-      ]
-    },
-    "commands": [
-      {
-        "command": "viveka.openCourse",
-        "title": "Viveka Labs: Open Course"
-      },
-      {
-        "command": "viveka.openLesson",
-        "title": "Viveka Labs: Open Lesson"
-      },
-      {
-        "command": "viveka.createProject",
-        "title": "Viveka Labs: Create Project",
-        "icon": "$(new-folder)"
-      },
-      {
-        "command": "viveka.openProject",
-        "title": "Viveka Labs: Open Project"
-      },
-      {
-        "command": "viveka.selectPython",
-        "title": "Viveka Labs: Select Python Interpreter"
-      },
-      {
-        "command": "viveka.prepareEnvironment",
-        "title": "Viveka Labs: Setup Environment"
-      },
-      {
-        "command": "viveka.diagnostics",
-        "title": "Viveka Labs: Check Environment"
-      },
-      {
-        "command": "viveka.repairEnvironment",
-        "title": "Viveka Labs: Repair Environment"
-      },
-      {
-        "command": "viveka.runLesson",
-        "title": "Viveka Labs: Run Lesson"
-      },
-      {
-        "command": "viveka.stopRun",
-        "title": "Viveka Labs: Stop Execution"
-      },
-      {
-        "command": "viveka.restartLesson",
-        "title": "Viveka Labs: Restart Lesson"
-      },
-      {
-        "command": "viveka.viewExecutionLogs",
-        "title": "Viveka Labs: View Execution Logs"
-      },
-      {
-        "command": "viveka.selectProvider",
-        "title": "Viveka Labs: Select LLM Provider"
-      },
-      {
-        "command": "viveka.configureApiKey",
-        "title": "Viveka Labs: Configure API Key"
-      },
-      {
-        "command": "viveka.selectModel",
-        "title": "Viveka Labs: Select Model"
-      },
-      {
-        "command": "viveka.testProvider",
-        "title": "Viveka Labs: Test Connection"
-      },
-      {
-        "command": "viveka.configureEmbeddingProvider",
-        "title": "Viveka Labs: Configure Embedding Provider"
-      },
-      {
-        "command": "viveka.viewProviderStatus",
-        "title": "Viveka Labs: View Provider Status"
-      },
-      {
-        "command": "viveka.viewUsage",
-        "title": "Viveka Labs: View Usage"
-      },
-      {
-        "command": "viveka.continueLearning",
-        "title": "Viveka Labs: Continue Learning",
-        "icon": "$(play-circle)"
-      },
-      {
-        "command": "viveka.previousLesson",
-        "title": "Viveka Labs: Previous Lesson"
-      },
-      {
-        "command": "viveka.nextLesson",
-        "title": "Viveka Labs: Next Lesson"
-      },
-      {
-        "command": "viveka.openSource",
-        "title": "Viveka Labs: Open Lesson Source"
-      },
-      {
-        "command": "viveka.viewReference",
-        "title": "Viveka Labs: View Reference Solution"
-      },
-      {
-        "command": "viveka.revealHint",
-        "title": "Viveka Labs: Reveal Next Hint"
-      },
-      {
-        "command": "viveka.assessLesson",
-        "title": "Viveka Labs: Assess Lesson"
-      },
-      {
-        "command": "viveka.runChecks",
-        "title": "Viveka Labs: Run Lesson Checks"
-      },
-      {
-        "command": "viveka.markComplete",
-        "title": "Viveka Labs: Mark Lesson Complete"
-      },
-      {
-        "command": "viveka.courseProgress",
-        "title": "Viveka Labs: Course Progress",
-        "icon": "$(graph)"
-      },
-      {
-        "command": "viveka.resetProgress",
-        "title": "Viveka Labs: Reset Lesson Progress"
-      },
-      {
-        "command": "viveka.resetLesson",
-        "title": "Viveka Labs: Reset Lesson With Backup"
-      },
-      {
-        "command": "viveka.openArtifacts",
-        "title": "Viveka Labs: Open Artifacts",
-        "icon": "$(folder-opened)"
-      },
-      {
-        "command": "viveka.runTreeLesson",
-        "title": "Viveka Labs: Run Lesson",
-        "icon": "$(play)"
-      }
-    ],
-    "menus": {
-      "view/title": [
-        {
-          "command": "viveka.continueLearning",
-          "when": "view == viveka.courses",
-          "group": "navigation@1"
-        },
-        {
-          "command": "viveka.createProject",
-          "when": "view == viveka.courses && isWorkspaceTrusted",
-          "group": "navigation@2"
-        },
-        {
-          "command": "viveka.courseProgress",
-          "when": "view == viveka.courses",
-          "group": "navigation@3"
-        }
-      ],
-      "view/item/context": [
-        {
-          "command": "viveka.runTreeLesson",
-          "when": "view == viveka.courses && viewItem == viveka.lesson && isWorkspaceTrusted",
-          "group": "inline@1"
-        }
-      ]
-    }
-  },
-  "scripts": {
-    "compile": "tsc -p .",
-    "lint": "eslint src",
-    "test:unit": "npm run compile && node --test out/test/unit/*.test.js",
-    "test:integration": "npm run compile && node ./out/test/runTest.js"
-  },
-  "devDependencies": {
-    "@eslint/js": "9.39.1",
-    "@types/node": "22.15.30",
-    "@types/vscode": "1.100.0",
-    "@vscode/test-electron": "2.5.2",
-    "eslint": "9.39.1",
-    "typescript": "5.8.3",
-    "typescript-eslint": "8.34.1"
-  },
-  "dependencies": {
-    "@types/markdown-it": "14.1.2",
-    "ajv": "8.17.1",
-    "markdown-it": "14.1.0"
-  }
+    "name":  "viveka-labs",
+    "displayName":  "Viveka Labs",
+    "description":  "Local-first learning in VS Code",
+    "version":  "0.0.1",
+    "publisher":  "viveka-labs-local",
+    "private":  true,
+    "engines":  {
+                    "vscode":  "^1.100.0"
+                },
+    "main":  "./out/extension.js",
+    "extensionKind":  [
+                          "ui"
+                      ],
+    "capabilities":  {
+                         "untrustedWorkspaces":  {
+                                                     "supported":  "limited",
+                                                     "description":  "The bundled course catalogue and lessons are available read-only."
+                                                 }
+                     },
+    "activationEvents":  [
+                             "onView:viveka.courses",
+                             "onCommand:viveka.openCourse",
+                             "onCommand:viveka.openLesson",
+                             "onCommand:viveka.createProject",
+                             "onCommand:viveka.openProject",
+                             "onCommand:viveka.selectPython",
+                             "onCommand:viveka.prepareEnvironment",
+                             "onCommand:viveka.diagnostics",
+                             "onCommand:viveka.repairEnvironment",
+                             "onCommand:viveka.runLesson",
+                             "onCommand:viveka.stopRun",
+                             "onCommand:viveka.restartLesson",
+                             "onCommand:viveka.viewExecutionLogs",
+                             "onCommand:viveka.selectProvider",
+                             "onCommand:viveka.configureApiKey",
+                             "onCommand:viveka.selectModel",
+                             "onCommand:viveka.testProvider",
+                             "onCommand:viveka.configureEmbeddingProvider",
+                             "onCommand:viveka.viewProviderStatus",
+                             "onCommand:viveka.viewUsage",
+                             "onCommand:viveka.continueLearning",
+                             "onCommand:viveka.previousLesson",
+                             "onCommand:viveka.nextLesson",
+                             "onCommand:viveka.openSource",
+                             "onCommand:viveka.viewReference",
+                             "onCommand:viveka.revealHint",
+                             "onCommand:viveka.assessLesson",
+                             "onCommand:viveka.runChecks",
+                             "onCommand:viveka.markComplete",
+                             "onCommand:viveka.courseProgress",
+                             "onCommand:viveka.resetProgress",
+                             "onCommand:viveka.resetLesson",
+                             "onCommand:viveka.openArtifacts",
+                             "onCommand:viveka.runTreeLesson",
+                             "onView:viveka.lessonGuide"
+                         ],
+    "contributes":  {
+                        "viewsContainers":  {
+                                                "activitybar":  [
+                                                                    {
+                                                                        "id":  "viveka",
+                                                                        "title":  "Viveka Labs",
+                                                                        "icon":  "media/viveka.svg"
+                                                                    }
+                                                                ]
+                                            },
+                        "views":  {
+                                      "viveka":  [
+                                                     {
+                                                         "id":  "viveka.courses",
+                                                         "name":  "Courses"
+                                                     },
+                                                     {
+                                                         "type":  "webview",
+                                                         "id":  "viveka.lessonGuide",
+                                                         "name":  "Lab Guide",
+                                                         "icon":  "media/viveka.svg"
+                                                     }
+                                                 ]
+                                  },
+                        "commands":  [
+                                         {
+                                             "command":  "viveka.openCourse",
+                                             "title":  "Viveka Labs: Open Course"
+                                         },
+                                         {
+                                             "command":  "viveka.openLesson",
+                                             "title":  "Viveka Labs: Open Lesson"
+                                         },
+                                         {
+                                             "command":  "viveka.createProject",
+                                             "title":  "Viveka Labs: Create Project",
+                                             "icon":  "$(new-folder)"
+                                         },
+                                         {
+                                             "command":  "viveka.openProject",
+                                             "title":  "Viveka Labs: Open Project"
+                                         },
+                                         {
+                                             "command":  "viveka.selectPython",
+                                             "title":  "Viveka Labs: Select Python Interpreter"
+                                         },
+                                         {
+                                             "command":  "viveka.prepareEnvironment",
+                                             "title":  "Viveka Labs: Setup Environment"
+                                         },
+                                         {
+                                             "command":  "viveka.diagnostics",
+                                             "title":  "Viveka Labs: Check Environment"
+                                         },
+                                         {
+                                             "command":  "viveka.repairEnvironment",
+                                             "title":  "Viveka Labs: Repair Environment"
+                                         },
+                                         {
+                                             "command":  "viveka.runLesson",
+                                             "title":  "Viveka Labs: Run Lesson"
+                                         },
+                                         {
+                                             "command":  "viveka.stopRun",
+                                             "title":  "Viveka Labs: Stop Execution"
+                                         },
+                                         {
+                                             "command":  "viveka.restartLesson",
+                                             "title":  "Viveka Labs: Restart Lesson"
+                                         },
+                                         {
+                                             "command":  "viveka.viewExecutionLogs",
+                                             "title":  "Viveka Labs: View Execution Logs"
+                                         },
+                                         {
+                                             "command":  "viveka.selectProvider",
+                                             "title":  "Viveka Labs: Select LLM Provider"
+                                         },
+                                         {
+                                             "command":  "viveka.configureApiKey",
+                                             "title":  "Viveka Labs: Configure API Key"
+                                         },
+                                         {
+                                             "command":  "viveka.selectModel",
+                                             "title":  "Viveka Labs: Select Model"
+                                         },
+                                         {
+                                             "command":  "viveka.testProvider",
+                                             "title":  "Viveka Labs: Test Connection"
+                                         },
+                                         {
+                                             "command":  "viveka.configureEmbeddingProvider",
+                                             "title":  "Viveka Labs: Configure Embedding Provider"
+                                         },
+                                         {
+                                             "command":  "viveka.viewProviderStatus",
+                                             "title":  "Viveka Labs: View Provider Status"
+                                         },
+                                         {
+                                             "command":  "viveka.viewUsage",
+                                             "title":  "Viveka Labs: View Usage"
+                                         },
+                                         {
+                                             "command":  "viveka.continueLearning",
+                                             "title":  "Viveka Labs: Continue Learning",
+                                             "icon":  "$(play-circle)"
+                                         },
+                                         {
+                                             "command":  "viveka.previousLesson",
+                                             "title":  "Viveka Labs: Previous Lesson"
+                                         },
+                                         {
+                                             "command":  "viveka.nextLesson",
+                                             "title":  "Viveka Labs: Next Lesson"
+                                         },
+                                         {
+                                             "command":  "viveka.openSource",
+                                             "title":  "Viveka Labs: Open Lesson Source"
+                                         },
+                                         {
+                                             "command":  "viveka.viewReference",
+                                             "title":  "Viveka Labs: View Reference Solution"
+                                         },
+                                         {
+                                             "command":  "viveka.revealHint",
+                                             "title":  "Viveka Labs: Reveal Next Hint"
+                                         },
+                                         {
+                                             "command":  "viveka.assessLesson",
+                                             "title":  "Viveka Labs: Assess Lesson"
+                                         },
+                                         {
+                                             "command":  "viveka.runChecks",
+                                             "title":  "Viveka Labs: Run Lesson Checks"
+                                         },
+                                         {
+                                             "command":  "viveka.markComplete",
+                                             "title":  "Viveka Labs: Mark Lesson Complete"
+                                         },
+                                         {
+                                             "command":  "viveka.courseProgress",
+                                             "title":  "Viveka Labs: Course Progress",
+                                             "icon":  "$(graph)"
+                                         },
+                                         {
+                                             "command":  "viveka.resetProgress",
+                                             "title":  "Viveka Labs: Reset Lesson Progress"
+                                         },
+                                         {
+                                             "command":  "viveka.resetLesson",
+                                             "title":  "Viveka Labs: Reset Lesson With Backup"
+                                         },
+                                         {
+                                             "command":  "viveka.openArtifacts",
+                                             "title":  "Viveka Labs: Open Artifacts",
+                                             "icon":  "$(folder-opened)"
+                                         },
+                                         {
+                                             "command":  "viveka.runTreeLesson",
+                                             "title":  "Viveka Labs: Run Lesson",
+                                             "icon":  "$(play)"
+                                         }
+                                     ],
+                        "menus":  {
+                                      "view/title":  [
+                                                         {
+                                                             "command":  "viveka.continueLearning",
+                                                             "when":  "view == viveka.courses",
+                                                             "group":  "navigation@1"
+                                                         },
+                                                         {
+                                                             "command":  "viveka.createProject",
+                                                             "when":  "view == viveka.courses \u0026\u0026 isWorkspaceTrusted",
+                                                             "group":  "navigation@2"
+                                                         },
+                                                         {
+                                                             "command":  "viveka.courseProgress",
+                                                             "when":  "view == viveka.courses",
+                                                             "group":  "navigation@3"
+                                                         }
+                                                     ],
+                                      "view/item/context":  [
+                                                                {
+                                                                    "command":  "viveka.runTreeLesson",
+                                                                    "when":  "view == viveka.courses \u0026\u0026 viewItem == viveka.lesson \u0026\u0026 isWorkspaceTrusted",
+                                                                    "group":  "inline@1"
+                                                                }
+                                                            ]
+                                  }
+                    },
+    "scripts":  {
+                    "compile":  "tsc -p .",
+                    "lint":  "eslint src",
+                    "test:unit":  "npm run compile \u0026\u0026 node --test out/test/unit/*.test.js",
+                    "test:integration":  "npm run compile \u0026\u0026 node ./out/test/runTest.js"
+                },
+    "devDependencies":  {
+                            "@eslint/js":  "9.39.1",
+                            "@types/node":  "22.15.30",
+                            "@types/vscode":  "1.100.0",
+                            "@vscode/test-electron":  "2.5.2",
+                            "eslint":  "9.39.1",
+                            "typescript":  "5.8.3",
+                            "typescript-eslint":  "8.34.1"
+                        },
+    "dependencies":  {
+                         "@types/markdown-it":  "14.1.2",
+                         "ajv":  "8.17.1",
+                         "markdown-it":  "14.1.0"
+                     }
 }

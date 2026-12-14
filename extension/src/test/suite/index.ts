@@ -25,6 +25,7 @@ export async function run(): Promise<void> {
   assert.ok(!html.includes('<script>alert(1)</script>'));
   assert.ok(lessonActions.has('runLesson') && !lessonActions.has('unknown'));
   await vscode.commands.executeCommand('viveka.openLesson', 'l01-concepts');
+  assert.equal(vscode.window.tabGroups.all.flatMap(group=>group.tabs).some(tab=>tab.input instanceof vscode.TabInputWebview && tab.label.includes('Agentic AI concepts')),false,'Lesson guide should not open a webview editor tab');
   const lesson = await vscode.workspace.openTextDocument(vscode.Uri.from({ scheme: 'viveka-lesson', path: '/lesson/l01-concepts' }));
   assert.match(lesson.getText(), /Agentic AI concepts/);
   assert.match(lesson.getText(), /Starter files/);
