@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert';
 import { join } from 'node:path';
 import { loadBundledCourse } from '../../content/catalogue';
 import { lessonActions, renderLessonHtml } from '../../ui/lessonPanel';
+import { SetupTree } from '../../ui/setupTree';
 
 export async function run(): Promise<void> {
   const extension = vscode.extensions.getExtension('viveka-labs-local.viveka-labs');
@@ -17,6 +18,12 @@ export async function run(): Promise<void> {
   for (const command of ['selectPython','prepareEnvironment','diagnostics','repairEnvironment','runLesson','stopRun','restartLesson','viewExecutionLogs']) assert.ok(commands.includes(`viveka.${command}`));
   for (const command of ['selectProvider','configureApiKey','selectModel','testProvider','configureEmbeddingProvider','viewProviderStatus','viewUsage']) assert.ok(commands.includes(`viveka.${command}`));
   for (const command of ['continueLearning','runTreeLesson','openArtifacts','openSource','runChecks','assessLesson','markComplete','nextLesson']) assert.ok(commands.includes(`viveka.${command}`));
+  assert.ok(commands.includes('viveka.guidedSetup'));
+  const setup = new SetupTree(()=>({environment:'Not checked',provider:'Ollama',model:'local-model',connection:'Not tested'}));
+  const groups=setup.getChildren();
+  assert.equal(groups.length,2);
+  assert.equal(setup.getTreeItem(groups[0]).collapsibleState,vscode.TreeItemCollapsibleState.Expanded);
+  assert.ok(setup.getChildren(groups[1]).some(node=>setup.getTreeItem(node).command?.command==='viveka.testProvider'));
   const course = loadBundledCourse(join(__dirname,'..','..','..','resources','courses','agentic-ai'));
   const html = renderLessonHtml(course,course.lessons[0],'## A <script>alert(1)</script>',{projectReady:false,trusted:true,provider:'No provider',revealedHints:0},'testnonce');
   assert.match(html,/data-action="createProject"/);

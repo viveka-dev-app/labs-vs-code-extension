@@ -12,6 +12,7 @@ import { BasicAssessmentProvider } from './assessment/assessment';
 import { runPytest } from './assessment/pytest';
 import { safeProjectFile } from './runtime/python';
 import { LessonPanel } from './ui/lessonPanel';
+import { SetupTree } from './ui/setupTree';
 
 function list(items: string[]): string { return items.length ? items.map(item => `- ${item.replace(/[<>]/g, '')}`).join('\n') : '_None_'; }
 function lessonMarkdown(lesson: Lesson, body: string): string {
@@ -27,6 +28,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const course = courses[0];
   const progressRepo = new LocalProgressRepository(context.globalState);
   const assessments = new BasicAssessmentProvider();
+  let environmentState='Not checked';
+  let connectionState='Not tested';
   const panel = new LessonPanel(async (action, lessonId) => {
     if (!course?.lessons.some(l => l.id === lessonId)) return;
     await vscode.commands.executeCommand(`viveka.${action}`, lessonId);
@@ -59,10 +62,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const selectedModel = (id: string): string | undefined => context.globalState.get<string>(modelKey(id));
   const accessKey = async (llm: LLMProvider): Promise<string | undefined> => llm.id === 'ollama' ? 'ollama' : context.secrets.get(secretKey);
   const describe = (): string => { const llm = active(); return llm ? `${llm.id} / ${selectedModel(llm.id) ?? 'no model selected'}` : 'No LLM provider selected'; };
+  const setupTree=new SetupTree(()=>{const llm=active();return {python:context.workspaceState.get<string>('viveka.python.selected'),environment:environmentState,provider:llm?.id??'Not selected',model:llm&&selectedModel(llm.id),connection:connectionState};});
+  context.subscriptions.push(vscode.window.createTreeView('viveka.setup',{treeDataProvider:setupTree}));
   let lastUsage: { provider: string; model: string; usage: Usage } | undefined;
   context.subscriptions.push(vscode.commands.registerCommand('viveka.selectProvider', () => report(async () => {
     const picked = await vscode.window.showQuickPick([{ label: 'Ollama (local)', id: 'ollama' as const }, { label: 'OpenRouter (personal key; remote)', id: 'openrouter' as const }], { placeHolder: 'Select LLM provider' });
-    if (picked) { await context.globalState.update(providerKey, picked.id); void vscode.window.showInformationMessage(`Selected ${describe()}.`); }
+    if (picked) { await context.globalState.update(providerKey, picked.id); connectionState='Not tested'; void vscode.window.showInformationMessage(`Selected ${describe()}.`); }
   })));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.configureApiKey', () => report(async () => {
     const choice = await vscode.window.showQuickPick(['Enter or replace personal OpenRouter key', 'Forget stored key']);
@@ -76,17 +81,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const choices = (await llm.listModels(await accessKey(llm))).map(m => ({ label: m.id, description: llm.id === 'ollama' ? 'local' : m.free ? 'free' : m.promptPrice === undefined || m.completionPrice === undefined ? 'pricing unavailable' : `paid: $${m.promptPrice} input / $${m.completionPrice} output per token`, detail: `${m.contextLength ?? 'Unknown'} context tokens${m.tools === undefined ? '' : m.tools ? ', tools' : ', no tools'}${m.json === undefined ? '' : m.json ? ', JSON' : ', no JSON'}`, model: m }));
     if (!choices.length) throw new Error(llm.id === 'ollama' ? 'No local models found. Pull a model with Ollama, then retry.' : 'No models returned. Check your key and provider status.');
     const picked = await vscode.window.showQuickPick(choices, { placeHolder: 'Choose a model; paid models may charge your account' });
-    if (picked) await context.globalState.update(modelKey(llm.id), picked.model.id);
+    if (picked) { await context.globalState.update(modelKey(llm.id), picked.model.id); connectionState='Not tested'; }
   })));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.testProvider', () => report(async () => {
     if (!vscode.workspace.isTrusted) throw new Error('Trust this workspace before testing a provider.');
-    const llm = active(), model = llm && selectedModel(llm.id); if (!llm || !model) throw new Error('Select an LLM provider and model first.');
+    connectionState='Not tested';const llm = active(), model = llm && selectedModel(llm.id); if (!llm || !model) throw new Error('Select an LLM provider and model first.');
     const key = await accessKey(llm), models = await llm.listModels(key);
     const chosen = models.find(m => m.id === model); if (!chosen) throw new Error(`Selected model ${model} is unavailable. Select a model again.`);
     const remote = llm.id === 'openrouter';
     const consent = await vscode.window.showWarningMessage(`Send a short test prompt to ${llm.id} / ${model}? ${remote ? 'This sends data outside your machine and may charge your personal account.' : 'This runs local inference.'}`, { modal: true }, 'Test');
     if (consent !== 'Test') return;
-    const response = await llm.infer(model, key); if (response.usage) lastUsage = { provider: llm.id, model, usage: response.usage };
+    const response = await llm.infer(model, key); connectionState='Connected'; if (response.usage) lastUsage = { provider: llm.id, model, usage: response.usage };
     void vscode.window.showInformationMessage(`${llm.id} / ${model} responded: ${response.text.slice(0, 100)}. Use View Usage for provider-reported usage.`);
   })));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.viewProviderStatus', () => report(async () => {
@@ -120,7 +125,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     return folders[0].uri.fsPath;
   }
   void (async()=>{try{tree.setProgress(await progress());}catch{/* no managed project is open */}})();
-  async function report(action: () => Promise<void>): Promise<void> { try { await action(); } catch (error) { log.appendLine(String(error)); void vscode.window.showErrorMessage(String(error)); } }
+  async function report(action: () => Promise<void>): Promise<void> { try { await action(); } catch (error) { log.appendLine(String(error)); void vscode.window.showErrorMessage(String(error)); } finally { setupTree?.refresh(); } }
   context.subscriptions.push(vscode.commands.registerCommand('viveka.selectPython', () => report(async () => {
     await projectRoot();
     const discovered = await runtime.discover();
@@ -142,7 +147,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (answer !== 'Continue') return;
     log.show(true);
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Viveka environment setup', cancellable: false }, () => runtime.setup(root, course, selected, repair));
-    status.text = '$(check) Viveka: environment prepared';
+    environmentState='Prepared';status.text = '$(check) Viveka: environment prepared';
     void vscode.window.showInformationMessage('Environment setup complete. Run Check Environment for diagnostics.');
   }); }
   context.subscriptions.push(vscode.commands.registerCommand('viveka.prepareEnvironment', () => setup(false)));
@@ -150,8 +155,41 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(vscode.commands.registerCommand('viveka.diagnostics', () => report(async () => {
     const root = await projectRoot(); const checks = await runtime.check(root, course);
     log.clear(); for (const check of checks) log.appendLine(`${check.ok ? 'OK' : 'ACTION'} ${check.message}`);
-    status.text = checks.every(check => check.ok) ? '$(check) Viveka: environment ready' : '$(warning) Viveka: environment needs attention';
+    environmentState=checks.every(check => check.ok)?'Ready':'Needs attention';status.text = checks.every(check => check.ok) ? '$(check) Viveka: environment ready' : '$(warning) Viveka: environment needs attention';
     log.show(true);
+  })));
+  context.subscriptions.push(vscode.commands.registerCommand('viveka.guidedSetup',()=>report(async()=>{
+    const root=await projectRoot();
+    const consent=await vscode.window.showWarningMessage(`Set up ${root}? Viveka will inspect local Python, create or reuse .venv, install reviewed dependencies, then check the environment.`,{modal:true},'Start setup');
+    if(consent!=='Start setup')return;
+    const discovered=await runtime.discover();
+    const selected=context.workspaceState.get<string>(selectionKey)??discovered.find(p=>p.compatible)?.executable;
+    if(!selected)throw new Error('No compatible Python 3.12 or newer interpreter found. Use Python interpreter in the Setup panel to browse to one.');
+    await context.workspaceState.update(selectionKey,selected);
+    setupTree?.refresh();
+    log.show(true);
+    await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:'Viveka guided setup: preparing Python',cancellable:false},()=>runtime.setup(root,course,selected));
+    environmentState='Prepared';setupTree?.refresh();
+    const checks=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:'Viveka guided setup: checking environment',cancellable:false},()=>runtime.check(root,course));
+    log.clear();for(const check of checks)log.appendLine(`${check.ok?'OK':'ACTION'} ${check.message}`);
+    environmentState=checks.every(check=>check.ok)?'Ready':'Needs attention';setupTree?.refresh();
+    if(!checks.every(check=>check.ok)){log.show(true);throw new Error('Environment needs attention. Review the Viveka Labs Execution log, then retry Guided Setup.');}
+    const chosen=await vscode.window.showQuickPick([{label:'Ollama (local)',id:'ollama' as const},{label:'OpenRouter (personal key; remote)',id:'openrouter' as const}],{placeHolder:'Choose a provider for this project'});
+    if(!chosen)return;
+    await context.globalState.update(providerKey,chosen.id);connectionState='Not tested';setupTree?.refresh();
+    let key=await accessKey(llms[chosen.id]);
+    if(chosen.id==='openrouter'&&!key){const input=await vscode.window.showInputBox({prompt:'Personal OpenRouter API key',password:true,ignoreFocusOut:true});if(!input)return;key=input.trim();await context.secrets.store(secretKey,key);}
+    const llm=llms[chosen.id];
+    const options=(await llm.listModels(key)).map(model=>({label:model.id,description:llm.id==='ollama'?'local':model.free?'free':'may be paid',model}));
+    if(!options.length)throw new Error('No models available. Check the provider and retry from the Setup panel.');
+    const model=await vscode.window.showQuickPick(options,{placeHolder:'Choose the model for lesson runs'});
+    if(!model)return;
+    await context.globalState.update(modelKey(llm.id),model.model.id);setupTree?.refresh();
+    const test=await vscode.window.showWarningMessage(`Test ${llm.id} / ${model.model.id} now? ${llm.id==='openrouter'?'This sends a short prompt outside your machine and may charge your personal account.':'This runs local inference.'}`,{modal:true},'Test connection','Later');
+    if(test!=='Test connection')return;
+    const response=await llm.infer(model.model.id,key);
+    connectionState='Connected';if(response.usage)lastUsage={provider:llm.id,model:model.model.id,usage:response.usage};setupTree?.refresh();
+    void vscode.window.showInformationMessage(`${llm.id} / ${model.model.id} responded: ${response.text.slice(0,100)}. Setup complete.`);
   })));
   let lastLesson: string | undefined;
   context.subscriptions.push(vscode.commands.registerCommand('viveka.runLesson', (id?: string) => report(async () => {
@@ -212,7 +250,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (!selected?.[0]) return;
     if (selected[0].scheme !== 'file') { void vscode.window.showErrorMessage('Choose a local folder.'); return; }
     try {
-      await createProject(provider, course, selected[0].fsPath);
+      const identity=await createProject(provider, course, selected[0].fsPath);
+      await context.globalState.update('viveka.pendingSetupProject',identity.projectId);
       await vscode.commands.executeCommand('vscode.openFolder', selected[0], { forceNewWindow: false });
     } catch (error) { void vscode.window.showErrorMessage(`Could not create project: ${String(error)}`); }
   }));
@@ -236,6 +275,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(vscode.commands.registerCommand('viveka.resetProgress',()=>report(async()=>{const l=await selectedLesson();const answer=await vscode.window.showWarningMessage(`Reset progress for ${l.title}?`,{modal:true},'Reset');if(answer!=='Reset')return;const record=await progress();delete record.lessons[l.id];await saveProgress(record);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.resetLesson',()=>report(async()=>{const l=await selectedLesson();if(!l.reference)throw new Error('No reviewed starter copy available.');const root=await projectRoot();const target=await safeProjectFile(root,l.files[0]);const answer=await vscode.window.showWarningMessage(`Back up and restore ${l.files[0]} from the bundled starter? Current edits will be copied to .viveka/backups.`,{modal:true},'Back Up and Reset');if(answer!=='Back Up and Reset')return;const backup=join(root,'.viveka','backups',`${l.id}-${Date.now()}.py`);await mkdir(join(root,'.viveka','backups'),{recursive:true});await copyFile(target,backup);await copyFile(join(context.extensionPath,'resources','courses','agentic-ai',l.reference),target);void vscode.window.showInformationMessage(`Starter restored. Backup: ${backup}`);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.openArtifacts',()=>report(async()=>{const root=await projectRoot();let names:string[];try{names=await readdir(join(root,'artifacts'));}catch{throw new Error('No local artifacts yet. Run a lesson first.');}const files=names.filter(n=>/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(n));const picked=await vscode.window.showQuickPick(files,{placeHolder:'Open a local artifact'});if(!picked)return;const file=await safeProjectFile(root,`artifacts/${picked}`);await vscode.window.showTextDocument(vscode.Uri.file(file));} )));
+  async function offerNewProjectSetup(): Promise<void> {
+    const pending=context.globalState.get<string>('viveka.pendingSetupProject');
+    const folder=vscode.workspace.workspaceFolders?.[0];
+    if(!pending||!course||vscode.workspace.workspaceFolders?.length!==1||folder?.uri.scheme!=='file'||!vscode.workspace.isTrusted)return;
+    let identity;try{identity=await readProject(folder.uri.fsPath,course);}catch{return;}
+    if(identity.projectId!==pending)return;
+    await context.globalState.update('viveka.pendingSetupProject',undefined);
+    const choice=await vscode.window.showInformationMessage('Project created. Set up Python and an LLM provider now?',{modal:true},'Start guided setup','Later');
+    if(choice==='Start guided setup')await vscode.commands.executeCommand('viveka.guidedSetup');
+  }
+  context.subscriptions.push(vscode.workspace.onDidGrantWorkspaceTrust(()=>{void offerNewProjectSetup();}));
+  void offerNewProjectSetup();
 }
 export function deactivate(): void {}
 
