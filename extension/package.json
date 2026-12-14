@@ -1,0 +1,36 @@
+{
+  "name": "viveka-labs",
+  "displayName": "Viveka Labs",
+  "description": "Local-first learning in VS Code",
+  "version": "0.0.1",
+  "publisher": "viveka-labs-local",
+  "private": true,
+  "engines": { "vscode": "^1.100.0" },
+  "main": "./out/extension.js",
+  "extensionKind": ["ui"],
+  "capabilities": { "untrustedWorkspaces": { "supported": "limited", "description": "The bundled course catalogue and lessons are available read-only." } },
+  "activationEvents": ["onView:viveka.courses", "onCommand:viveka.openCourse", "onCommand:viveka.openLesson"],
+  "contributes": {
+    "viewsContainers": { "activitybar": [{ "id": "viveka", "title": "Viveka Labs", "icon": "media/viveka.svg" }] },
+    "views": { "viveka": [{ "id": "viveka.courses", "name": "Courses" }] },
+    "commands": [
+      { "command": "viveka.openCourse", "title": "Viveka Labs: Open Course" },
+      { "command": "viveka.openLesson", "title": "Viveka Labs: Open Lesson" }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "lint": "eslint src",
+    "test:unit": "npm run compile && node --test out/test/unit/*.test.js",
+    "test:integration": "npm run compile && node ./out/test/runTest.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "@types/node": "22.15.30",
+    "@types/vscode": "1.100.0",
+    "@vscode/test-electron": "2.5.2",
+    "eslint": "9.39.1",
+    "typescript": "5.8.3",
+    "typescript-eslint": "8.34.1"
+  }
+}

@@ -1,0 +1,1 @@
+{ "version": "2.0.0", "tasks": [{ "label": "npm: compile", "type": "shell", "command": "npm.cmd", "args": ["run", "compile"], "options": { "cwd": "${workspaceFolder}/extension" }, "problemMatcher": ["$tsc"], "group": "build" }] }

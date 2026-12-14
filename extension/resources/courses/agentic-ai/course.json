@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "agentic-ai",
+  "version": "0.0.1",
+  "title": "Agentic AI Engineering",
+  "description": "A small introductory fixture for the Viveka Labs extension.",
+  "overview": "content/overview.md",
+  "lessons": [
+    { "id": "l01-concepts", "title": "01 Agentic AI concepts", "content": "content/l01-concepts.md" },
+    { "id": "l02-tools", "title": "02 Tools and observations", "content": "content/l02-tools.md" }
+  ]
+}

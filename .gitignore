@@ -1,0 +1,24 @@
+# Extension build and dependency output
+**/node_modules/
+**/out/
+**/.npm-cache/
+**/.vscode-test/
+*.vsix
+
+# Local Python environments and generated files
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+*.py[cod]
+**/artifacts/
+
+# Local diagnostics and credentials
+debug.log
+*.log
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db

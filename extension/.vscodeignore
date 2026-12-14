@@ -1,0 +1,6 @@
+src/**
+node_modules/**
+.npm-cache/**
+.vscode-test/**
+.vscode/**
+*.map
