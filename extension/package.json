@@ -82,7 +82,7 @@
                 }
             ],
             "secondarySidebar": [
-                { "id": "viveka.labGuide", "title": "Lab Guide", "icon": "media/viveka.svg" }
+                { "id": "viveka-labGuide", "title": "Lab Guide", "icon": "media/viveka.svg" }
             ]
         },
         "views": {
@@ -99,7 +99,7 @@
                     "type": "webview"
                 }
             ],
-            "viveka.labGuide": [
+            "viveka-labGuide": [
                 { "type": "webview", "id": "viveka.lessonGuide", "name": "Lesson" }
             ]
         },

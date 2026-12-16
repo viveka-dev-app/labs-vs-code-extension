@@ -9,12 +9,43 @@ export interface LLMProvider {
   infer(model: string, key?: string): Promise<InferenceResult>;
 }
 export class ProviderError extends Error { constructor(readonly kind: 'auth'|'credits'|'rate'|'missing'|'timeout'|'network'|'server'|'invalid', message: string) { super(message); } }
-type Fetch = typeof fetch;
-async function request(fetcher: Fetch, url: string, key?: string, body?: object): Promise<unknown> {
+import * as http from 'node:http';
+import * as https from 'node:https';
+export interface HttpResponse { ok: boolean; status: number; json(): Promise<unknown> }
+export type Fetcher = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal }) => Promise<HttpResponse>;
+// VS Code replaces the global fetch in the extension host for proxy support. Some profiles hang on that path and ignore abort signals, so providers use Node HTTP directly.
+export const nodeFetcher: Fetcher = (url, init) => new Promise((resolve, reject) => {
+  const target = new URL(url);
+  const client = target.protocol === 'https:' ? https : target.protocol === 'http:' ? http : undefined;
+  if (!client) { reject(new Error('Unsupported protocol.')); return; }
+  let settled = false;
+  const cleanup = (): void => { init.signal.removeEventListener('abort', onAbort); };
+  const settle = (fn: () => void): void => { if (settled) return; settled = true; cleanup(); fn(); };
+  const req = client.request(target, { method: init.method, headers: init.headers }, response => {
+    const chunks: Buffer[] = [];
+    response.on('data', (chunk: Buffer) => chunks.push(chunk));
+    response.on('error', error => settle(() => reject(error)));
+    response.on('end', () => {
+      const status = response.statusCode ?? 0;
+      settle(() => resolve({
+        ok: status >= 200 && status < 300,
+        status,
+        json: async () => JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown
+      }));
+    });
+  });
+  const onAbort = (): void => { req.destroy(Object.assign(new Error('aborted'), { name: 'AbortError' })); };
+  init.signal.addEventListener('abort', onAbort);
+  if (init.signal.aborted) onAbort();
+  req.on('error', error => settle(() => reject(error)));
+  req.setTimeout(15000, () => req.destroy(Object.assign(new Error('timeout'), { name: 'AbortError' })));
+  req.end(init.body);
+});
+async function request(fetcher: Fetcher, url: string, key?: string, body?: object): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
   try {
-    const response = await fetcher(url, { method: body ? 'POST' : 'GET', redirect: 'error', signal: controller.signal,
+    const response = await fetcher(url, { method: body ? 'POST' : 'GET', signal: controller.signal,
       headers: { ...(key ? { Authorization: `Bearer ${key}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}) });
     if (!response.ok) {
@@ -57,13 +88,13 @@ function result(value: unknown): InferenceResult {
 }
 export class OllamaProvider implements LLMProvider {
   readonly id = 'ollama'; readonly baseUrl = 'http://127.0.0.1:11434/v1';
-  constructor(private readonly fetcher: Fetch = fetch) {}
+  constructor(private readonly fetcher: Fetcher = nodeFetcher) {}
   async listModels(): Promise<ModelInfo[]> { return models(await request(this.fetcher, `${this.baseUrl}/models`)); }
   async infer(model: string): Promise<InferenceResult> { return result(await request(this.fetcher, `${this.baseUrl}/chat/completions`, 'ollama', { model, messages: [{ role: 'user', content: 'Reply OK.' }], max_tokens: 8 })); }
 }
 export class OpenRouterProvider implements LLMProvider {
   readonly id = 'openrouter'; readonly baseUrl = 'https://openrouter.ai/api/v1';
-  constructor(private readonly fetcher: Fetch = fetch) {}
+  constructor(private readonly fetcher: Fetcher = nodeFetcher) {}
   async listModels(key?: string): Promise<ModelInfo[]> { if (!key) throw new ProviderError('auth', 'Configure your personal OpenRouter API key.'); return models(await request(this.fetcher, `${this.baseUrl}/models`, key)); }
   async infer(model: string, key?: string): Promise<InferenceResult> { if (!key) throw new ProviderError('auth', 'Configure your personal OpenRouter API key.'); return result(await request(this.fetcher, `${this.baseUrl}/chat/completions`, key, { model, messages: [{ role: 'user', content: 'Reply OK.' }], max_tokens: 8 })); }
 }

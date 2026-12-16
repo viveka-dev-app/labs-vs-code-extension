@@ -329,3 +329,50 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 **Changed files:** `extension/src/ui/lessonPanel.ts`, `extension/src/extension.ts`.
 
 **Actual results:** Replaced mojibake sequences with `▷`, `↗`, `⌄`, `›`, `·` and `…`. Compile, lint, unit tests (33/33) and integration tests (exit 0) passed.
+
+## Lab Guide basic design alignment — 16 December 2026
+
+**Scope:** Align the lesson panel with the reference mockup (`docs/viveka-lab-guide-design/mockups/01-learning.png`).
+
+**Implemented:**
+- Header now shows a module/lesson or capstone label, duration with clock icon and a compact secondary Run button.
+- Video, Guide and Execution Flow accordions use SVG chevrons and section icons.
+- Guide body uses Learning objective, Implementation numbered steps, Observe hint callout, Expected outcome, wide Run lesson button, compact resources and a collapsed Lesson tools & assessment area.
+- Footer shows the known provider status and Viveka Labs.
+- Added optional `difficulty`, `moduleLabel` and `lessonLabel` lesson metadata fields; absent fields are omitted.
+
+**Changed files:** `extension/src/ui/lessonPanel.ts`, `extension/src/content/catalogue.ts`, `docs/development-status.md`.
+
+**Actual results:** Compile, lint, unit tests (33/33) and integration tests (exit 0) passed. Visual match in the Extension Development Host was not viewed.
+
+**Unresolved:** Lesson content has no difficulty/module values, so the header currently shows `LESSON NN`. Visual check of the updated panel and fixed icons remains open.
+
+## View container ID fix — 16 December 2026
+
+**Scope:** Fix two VS Code notifications on extension load: invalid view container `id` containing a dot, and the Lab Guide view falling back to Explorer.
+
+**Changed files:** `extension/package.json`, `extension/src/test/unit/labGuide.test.ts`, `docs/development-status.md`.
+
+**Implemented:** Renamed the secondary sidebar container ID from `viveka.labGuide` to `viveka-labGuide` in the container declaration, the views map and the manifest unit test. View ID `viveka.lessonGuide` is unchanged.
+
+**Actual results:** Unit tests (33/33) and integration tests (exit 0) passed. Opening the Extension Development Host to confirm the notifications are gone was not checked.
+
+## OpenRouter model loading diagnostics — 16 December 2026
+
+**Scope:** OpenRouter "Refresh models" showed no logs and could stay on "Loading models...".
+
+**Changed files:** `extension/src/extension.ts`, `docs/development-status.md`.
+
+**Implemented:** Inline model loading now writes start, key presence, result count, timing and error text to the `Viveka Labs Execution` output channel (never the key value). A 20 second deadline rejects a hanging request and clears the loading state with a visible error. Results that arrive after the provider changed are ignored, and a finally guard resets loading if the action ends without a result.
+
+**Actual results:** Compile, lint and unit tests (33/33) passed. A direct Node call to the OpenRouter model endpoint returned 473 models in about 1 second from this machine. The VS Code webview action itself was not run live, so the original stall cause is not confirmed.
+
+## Provider transport bypass — 16 December 2026
+
+**Scope:** OpenRouter model loading timed out after 20 seconds inside the Extension Development Host.
+
+**Changed files:** `extension/src/providers/provider.ts`, `extension/src/extension.ts`, `extension/src/test/unit/provider.test.ts`, `docs/development-status.md`.
+
+**Implemented:** Provider calls and the local embedding test now use `node:http`/`node:https` through `nodeFetcher` instead of the extension host global `fetch`. VS Code replaces global `fetch` in extensions; that path hung and did not honor the abort signal in the reporter's profile. `nodeFetcher` honors the abort signal, has a socket timeout and maps HTTP status without following redirects. Added a unit test with a local HTTP server.
+
+**Actual results:** Compile, lint, unit tests (34/34) and integration tests (exit 0) passed. Live compiled `OpenRouterProvider().listModels('test-key')` returned 473 models in 494 ms via `nodeFetcher`. The sidebar button was not clicked in a real VS Code window after the change.

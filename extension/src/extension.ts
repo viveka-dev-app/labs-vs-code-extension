@@ -6,7 +6,7 @@ import { Course, Lesson } from './content/catalogue';
 import { CoursesPanel } from './ui/coursesPanel';
 import { createProject, readProject } from './workspace/project';
 import { PythonRuntimeProvider } from './runtime/python';
-import { launchEnvironment, LLMProvider, OllamaProvider, OpenRouterProvider, ModelInfo, Usage } from './providers/provider';
+import { launchEnvironment, LLMProvider, nodeFetcher, OllamaProvider, OpenRouterProvider, ModelInfo, Usage } from './providers/provider';
 import { LocalProgressRepository, lessonProgress, completionPercentage, canComplete, adjacent } from './progress/progress';
 import { BasicAssessmentProvider } from './assessment/assessment';
 import { runPytest } from './assessment/pytest';
@@ -184,9 +184,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }
     if(action==='loadModelsInline') {
       const llm=active();if(!llm)return;
+      const started=Date.now();
+      log.appendLine(`${llm.id} model list started.`);
       setupTree.setModelsLoading(llm.id);connectionState='Listing models';setupTree.refresh();
-      try {const models=await llm.listModels(await accessKey(llm));setupTree.setModels(llm.id,models.map(m=>({id:m.id,label:`${m.id}${llm.id==='openrouter'?(m.free?' (free)':' (check pricing)'):''}`})));connectionState='Not tested';setupTree.refresh();}
-      catch(error){connectionState='Failed';setupTree.setModelsError(llm.id,String(error));}
+      let timer: NodeJS.Timeout|undefined;
+      try {
+        const key=await accessKey(llm);
+        log.appendLine(llm.id==='openrouter'?`OpenRouter key ${key?'found':'missing'} in SecretStorage.`:'Local Ollama needs no key.');
+        const models=await Promise.race([
+          llm.listModels(key),
+          new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error('Loading models timed out after 20 seconds.')),20000);})
+        ]);
+        log.appendLine(`${llm.id} model list returned ${models.length} models in ${Date.now()-started} ms.`);
+        if(active()?.id===llm.id){setupTree.setModels(llm.id,models.map(m=>({id:m.id,label:`${m.id}${llm.id==='openrouter'?(m.free?' (free)':' (check pricing)'):''}`})));connectionState='Not tested';setupTree.refresh();}
+      }
+      catch(error){log.appendLine(`${llm.id} model list failed after ${Date.now()-started} ms: ${String(error)}`);if(active()?.id===llm.id){connectionState='Failed';setupTree.setModelsError(llm.id,String(error));}}
+      finally {if(timer)clearTimeout(timer);if(active()?.id===llm.id&&setupTree.snapshot().modelsLoading){connectionState='Failed';setupTree.setModelsError(llm.id,'Model loading did not finish. Check the Viveka Labs Execution output and retry.');}}
       return;
     }
     if(action==='selectModelInline') {
@@ -197,7 +210,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if(action==='selectEmbeddingInline') {
       if(!value||!setupTree.availableEmbedding(value))return;
       await projectRoot();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
-      try {const response=await fetch('http://127.0.0.1:11434/api/embed',{method:'POST',redirect:'error',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:value,input:['test']})});if(!response.ok)throw new Error('This model does not support local embeddings.');const data=await response.json() as {embeddings?:unknown};if(!Array.isArray(data.embeddings))throw new Error('Ollama returned no embeddings.');await context.globalState.update('viveka.embedding.model',value);setupTree.refresh();}
+      try {const response=await nodeFetcher('http://127.0.0.1:11434/api/embed',{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:value,input:['test']})});if(!response.ok)throw new Error('This model does not support local embeddings.');const data=await response.json() as {embeddings?:unknown};if(!Array.isArray(data.embeddings))throw new Error('Ollama returned no embeddings.');await context.globalState.update('viveka.embedding.model',value);setupTree.refresh();}
       finally{clearTimeout(timer);}return;
     }
     await vscode.commands.executeCommand(`viveka.${action}`);
