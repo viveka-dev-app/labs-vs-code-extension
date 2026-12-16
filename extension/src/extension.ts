@@ -283,7 +283,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     await projectRoot();
     const discovered = await liveOperation('Finding local Python interpreters',()=>runtime.discover());
     const choices = discovered.map(p => ({ label: `${p.compatible ? '$(check)' : '$(warning)'} Python ${p.version}`, description: p.executable, path: p.executable }));
-    const picked = await vscode.window.showQuickPick([...choices, { label: 'Browse to Python executableâ€¦', description: '', path: '' }], { placeHolder: 'Python 3.12 or newer is supported' });
+    const picked = await vscode.window.showQuickPick([...choices, { label: 'Browse to Python executable…', description: '', path: '' }], { placeHolder: 'Python 3.12 or newer is supported' });
     if (!picked) return;
     let path = picked.path;
     if (!path) { const uri = await vscode.window.showOpenDialog({ canSelectFiles: true, canSelectFolders: false, canSelectMany: false }); if (!uri?.[0] || uri[0].scheme !== 'file') return; path = uri[0].fsPath; }

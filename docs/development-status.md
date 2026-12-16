@@ -321,3 +321,11 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 **Implemented:** Capstone-only Enterprise Simulator added to Usage tab, gated by lesson.execution.simulatorEnabled. Inputs calculate monthly requests, attempts, cost per attempt, monthly/daily/annual totals. Capstone manifest entry marked kind=capstone with execution enabled. Compile, lint, unit (33/33), integration (exit 0) passed.
 
 **Unresolved:** Export is currently copyable textarea report; no file export command. Real runtime and visual gates remain unverified.
+
+## Icon rendering fix — 16 December 2026
+
+**Scope:** Fix mojibake in the lesson webview caused by double-encoded UTF-8 icon and separator characters.
+
+**Changed files:** `extension/src/ui/lessonPanel.ts`, `extension/src/extension.ts`.
+
+**Actual results:** Replaced mojibake sequences with `▷`, `↗`, `⌄`, `›`, `·` and `…`. Compile, lint, unit tests (33/33) and integration tests (exit 0) passed.
