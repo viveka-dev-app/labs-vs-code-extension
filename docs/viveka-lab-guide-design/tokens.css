@@ -1,0 +1,23 @@
+/* Canonical DARK reference. Production inherits VS Code theme variables. */
+:root {
+  color-scheme: dark;
+  --panel: var(--vscode-sideBar-background, #181818);
+  --surface: var(--vscode-editorWidget-background, #222222);
+  --section: var(--vscode-sideBarSectionHeader-background, #252526);
+  --border: var(--vscode-widget-border, #383838);
+  --fg: var(--vscode-sideBar-foreground, #CCCCCC);
+  --heading: var(--vscode-foreground, #DDDDDD);
+  --muted: var(--vscode-descriptionForeground, #AAAAAA);
+  --button: var(--vscode-button-background, #0078D4);
+  --button-fg: var(--vscode-button-foreground, #FFFFFF);
+  --focus: var(--vscode-focusBorder, #60A5FA);
+  --user: #BDBDBD; --agent: #BCA5E6; --model: #83BAF1; --tool: #DEBA7A;
+  --active: #60A5FA; --visited: #55B58B; --pending: #555555; --failed: #EF6868;
+  --selected: #202A34; --error-bg: #2B2020; --error-border: #713939;
+  --hint-bg: #20262C; --hint-border: #3A4148;
+  --font: var(--vscode-font-family, 'Segoe UI', Arial, sans-serif);
+  --font-size: var(--vscode-font-size, 13px);
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --radius: 5px; --section-height: 34px; --control-height: 28px;
+}
+body.light { color-scheme: light; --panel:#F3F3F3;--surface:#FFFFFF;--section:#E7E7E7;--border:#C8C8C8;--fg:#333333;--heading:#222222;--muted:#555555;--user:#444444;--agent:#6943A2;--model:#185B91;--tool:#865611;--active:#0069C2;--visited:#21774E;--pending:#777777;--failed:#B42332;--selected:#E0EDF8;--error-bg:#FCEBEC;--error-border:#CB8D95;--hint-bg:#E8EEF4;--hint-border:#BBCBDA;--focus:#0069C2; }
