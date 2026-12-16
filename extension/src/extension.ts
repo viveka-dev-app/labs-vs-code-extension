@@ -339,10 +339,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     // The built-in Markdown preview uses workbench theme colours and a narrow responsive layout.
     await vscode.commands.executeCommand('markdown.showPreview', uri, { sideBySide: false, locked: true }, title);
   }
+  async function defaultCourseLesson(): Promise<Lesson | undefined> {
+    if (!course) return undefined;
+    try {
+      const record = await progress();
+      const inProgress = course.lessons.find(lesson => lessonProgress(record, lesson).status === 'inProgress');
+      if (inProgress) return inProgress;
+    } catch { /* no managed project is open */ }
+    return course.lessons[0];
+  }
   context.subscriptions.push(vscode.commands.registerCommand('viveka.openCourse', async (id?: string) => {
     if (!course || (id && id !== course.id)) { void vscode.window.showErrorMessage('Unknown or unavailable Viveka course.'); return; }
     try { await show(`/course/${course.id}`, course.title, `# ${course.title}\n\n${course.description}\n\n${await provider.readText(course, course.overview)}`); }
     catch (error) { void vscode.window.showErrorMessage(`Could not open course: ${String(error)}`); }
+    const lesson = await defaultCourseLesson();
+    if (lesson) await vscode.commands.executeCommand('viveka.openLesson', lesson.id);
   }));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.openLesson', async (id?: string) => {
     if (!course) { void vscode.window.showErrorMessage('The bundled course is unavailable.'); return; }
@@ -355,6 +366,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const body=await provider.readText(course,lesson.content);
       documents.set(`/lesson/${lesson.id}`,lessonMarkdown(lesson,body));
       await panel.show(course,lesson,body,{projectReady:!!record,trusted:vscode.workspace.isTrusted,provider:describe(),progress:record,revealedHints:context.workspaceState.get<number>(`viveka.hint.${course.version}.${lesson.id}`)??0});
+      if (record && lesson.files?.length) {
+        try {
+          const root = await projectRoot();
+          const file = await safeProjectFile(root, lesson.files[0]);
+          await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false });
+        } catch { /* source opens only when a valid project is available */ }
+      }
       coursesPanel.refresh();
     }    catch (error) { void vscode.window.showErrorMessage(`Could not open lesson: ${String(error)}`); }
   }));

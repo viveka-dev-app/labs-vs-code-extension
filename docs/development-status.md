@@ -220,3 +220,19 @@ The top-level "Courses" section toggle was removed. The Courses title is now a s
 **Changed files:** `extension/src/ui/coursesView.ts`, `extension/src/ui/coursesPanel.ts`, `extension/src/test/unit/coursesPanel.test.ts`, `extension/src/test/suite/index.ts`.
 
 **Actual checks:** `npm run compile` passed; `npm run lint` passed; `npm run test:unit` passed (25 tests, 0 failed/skipped).
+
+## Default lesson on course open — 16 December 2026
+
+`viveka.openCourse` now opens the in-progress lesson after showing the course overview. If no lesson is in progress, it opens the first lesson. Added `defaultCourseLesson()` helper in `extension/src/extension.ts`.
+
+**Changed files:** `extension/src/extension.ts`.
+
+**Actual checks:** `npm run compile` passed; `npm run lint` passed; `npm run test:unit` passed (25 tests); `npm run test:integration` passed (exit 0).
+
+## Lesson source opens with lesson — 16 December 2026
+
+`viveka.openLesson` now opens the lesson's first starter source file in the editor when a valid project is available, in addition to showing the Lab Guide.
+
+**Changed files:** `extension/src/extension.ts`.
+
+**Actual checks:** `npm run compile` passed; `npm run lint` passed; `npm run test:unit` passed (25 tests); `npm run test:integration` passed (exit 0).
