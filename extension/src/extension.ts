@@ -12,7 +12,7 @@ import { BasicAssessmentProvider } from './assessment/assessment';
 import { runPytest } from './assessment/pytest';
 import { safeProjectFile } from './runtime/python';
 import { LessonPanel } from './ui/lessonPanel';
-import { SetupTree } from './ui/setupTree';
+import { SetupPanel } from './ui/setupTree';
 
 function list(items: string[]): string { return items.length ? items.map(item => `- ${item.replace(/[<>]/g, '')}`).join('\n') : '_None_'; }
 function lessonMarkdown(lesson: Lesson, body: string): string {
@@ -51,6 +51,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   }
   const log = vscode.window.createOutputChannel('Viveka Labs Execution');
   context.subscriptions.push(log);
+  async function liveOperation<T>(title: string, action: () => Promise<T>): Promise<T> {
+    const started=Date.now();
+    log.show(false);
+    log.appendLine(`${title} started.`);
+    const heartbeat=setInterval(()=>log.appendLine(`${title} is still running (${Math.round((Date.now()-started)/1000)} seconds).`),15000);
+    try {
+      const value=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title,cancellable:false},action);
+      log.appendLine(`${title} finished in ${Math.round((Date.now()-started)/1000)} seconds.`);
+      return value;
+    } catch(error) {
+      log.appendLine(`${title} failed after ${Math.round((Date.now()-started)/1000)} seconds: ${String(error)}`);
+      throw error;
+    } finally {clearInterval(heartbeat);}
+  }
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 10);
   status.text = '$(circle-outline) Viveka: environment unchecked'; status.command = 'viveka.diagnostics'; status.show(); context.subscriptions.push(status);
   const runtime = new PythonRuntimeProvider(log, (message, lessonId, exitCode) => { status.text = message; void (async()=>{try{const record=await progress();const lesson=course.lessons.find(l=>l.id===lessonId);if(!lesson)return;const p=lessonProgress(record,lesson);p.lastRun=exitCode===0?'succeeded':exitCode===undefined?'cancelled':'failed';if(exitCode===0)p.lastSuccessfulExecution=new Date().toISOString();p.updatedAt=new Date().toISOString();record.lessons[lessonId]=p;await saveProgress(record);}catch{/* project may have closed */}})(); });
@@ -62,8 +76,98 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const selectedModel = (id: string): string | undefined => context.globalState.get<string>(modelKey(id));
   const accessKey = async (llm: LLMProvider): Promise<string | undefined> => llm.id === 'ollama' ? 'ollama' : context.secrets.get(secretKey);
   const describe = (): string => { const llm = active(); return llm ? `${llm.id} / ${selectedModel(llm.id) ?? 'no model selected'}` : 'No LLM provider selected'; };
-  const setupTree=new SetupTree(()=>{const llm=active();return {python:context.workspaceState.get<string>('viveka.python.selected'),environment:environmentState,provider:llm?.id??'Not selected',model:llm&&selectedModel(llm.id),connection:connectionState};});
-  context.subscriptions.push(vscode.window.createTreeView('viveka.setup',{treeDataProvider:setupTree}));
+  let autoPythonProject: string|undefined;
+  let pythonDiscovery: Promise<void>|undefined;
+  let ollamaModelsPromise: Promise<void>|undefined;
+  function discoverPythonForSetup(): Promise<void> {
+    if(pythonDiscovery)return pythonDiscovery;
+    pythonDiscovery=(async()=>{
+      let root: string;
+      try { root=await projectRoot(); } catch { return; }
+      if(autoPythonProject===root)return;
+      const selected=context.workspaceState.get<string>('viveka.python.selected');
+      if(!selected){environmentState='Discovering Python';setupTree.refresh();}
+      try {
+        const found=(await runtime.discover()).filter(p=>p.compatible);
+        setupTree.setPythonChoices(found);
+        const current=context.workspaceState.get<string>('viveka.python.selected');
+        if(!current&&found[0]){await context.workspaceState.update('viveka.python.selected',found[0].executable);await context.workspaceState.update('viveka.python.version',found[0].version);}
+        if(!selected)environmentState='Not checked';
+        autoPythonProject=found.length?root:undefined;
+      } catch { if(!selected)environmentState='Failed'; autoPythonProject=undefined; }
+      setupTree.refresh();
+    })().finally(()=>{pythonDiscovery=undefined;});
+    return pythonDiscovery;
+  }
+  function loadOllamaModels(): Promise<void> {
+    if(ollamaModelsPromise)return ollamaModelsPromise;
+    ollamaModelsPromise=(async()=>{
+      setupTree.setModelsLoading('ollama');connectionState='Listing models';setupTree.refresh();
+      try {
+        const models=await llms.ollama.listModels();
+        if(!active())await context.globalState.update(providerKey,'ollama');
+        if(active()?.id==='ollama'){setupTree.setModels('ollama',models.map(m=>({id:m.id,label:m.id})));connectionState='Not tested';}
+        else setupTree.clearModels();
+      } catch(error) {
+        if(active()?.id==='ollama'){connectionState='Failed';setupTree.setModelsError('ollama',String(error));}
+        else {setupTree.clearModels();if(!active())connectionState='Not tested';}
+      }
+      setupTree.refresh();
+    })().finally(()=>{ollamaModelsPromise=undefined;});
+    return ollamaModelsPromise;
+  }
+  async function autoSetupChoices(): Promise<void> {
+    void discoverPythonForSetup();
+    if(active()?.id==='openrouter')return;
+    await loadOllamaModels();
+  }
+  const setupTree=new SetupPanel(()=>{const llm=active();const folders=vscode.workspace.workspaceFolders;return {python:context.workspaceState.get<string>('viveka.python.selected'),pythonVersion:context.workspaceState.get<string>('viveka.python.version'),environment:environmentState,provider:llm?.id??'Not selected',model:llm&&selectedModel(llm.id),connection:connectionState,embeddingModel:context.globalState.get<string>('viveka.embedding.model'),projectReady:folders?.length===1&&folders[0].uri.scheme==='file',trusted:vscode.workspace.isTrusted};},async (action,value)=>{
+    if(action==='saveKeyInline') {
+      if(!value?.trim())return;
+      await context.secrets.store(secretKey,value.trim());connectionState='Not tested';setupTree.refresh();return;
+    }
+    if(action==='forgetKeyInline') {await context.secrets.delete(secretKey);connectionState='Not tested';setupTree.refresh();return;}
+    if(action==='discoverPythonInline') {
+      await projectRoot();environmentState='Discovering Python';setupTree.refresh();
+      try {setupTree.setPythonChoices((await runtime.discover()).filter(p=>p.compatible));environmentState='Not checked';}
+      catch(error){environmentState='Failed';throw error;}
+      setupTree.refresh();return;
+    }
+    if(action==='selectPythonInline') {
+      const choice=value&&setupTree.availablePython(value);if(!choice)return;
+      await projectRoot();await context.workspaceState.update('viveka.python.selected',choice.executable);await context.workspaceState.update('viveka.python.version',choice.version);environmentState='Not checked';setupTree.refresh();return;
+    }
+    if(action==='browsePythonInline') {
+      await projectRoot();const uris=await vscode.window.showOpenDialog({canSelectFiles:true,canSelectFolders:false,canSelectMany:false,openLabel:'Select Python executable'});
+      if(!uris?.[0]||uris[0].scheme!=='file')return;
+      const found=await runtime.discover(uris[0].fsPath);if(!found[0]?.compatible)throw new Error('Select a working Python 3.12 or newer interpreter.');
+      await context.workspaceState.update('viveka.python.selected',found[0].executable);await context.workspaceState.update('viveka.python.version',found[0].version);environmentState='Not checked';setupTree.refresh();return;
+    }
+    if(action==='selectProviderInline') {
+      if(value!=='ollama'&&value!=='openrouter')return;
+      await context.globalState.update(providerKey,value);connectionState='Not tested';setupTree.clearModels();if(value==='ollama')await loadOllamaModels();return;
+    }
+    if(action==='loadModelsInline') {
+      const llm=active();if(!llm)return;
+      setupTree.setModelsLoading(llm.id);connectionState='Listing models';setupTree.refresh();
+      try {const models=await llm.listModels(await accessKey(llm));setupTree.setModels(llm.id,models.map(m=>({id:m.id,label:`${m.id}${llm.id==='openrouter'?(m.free?' (free)':' (check pricing)'):''}`})));connectionState='Not tested';setupTree.refresh();}
+      catch(error){connectionState='Failed';setupTree.setModelsError(llm.id,String(error));}
+      return;
+    }
+    if(action==='selectModelInline') {
+      const llm=active();if(!llm||!value||!setupTree.availableModel(llm.id,value))return;
+      await context.globalState.update(modelKey(llm.id),value);connectionState='Not tested';setupTree.refresh();return;
+    }
+    if(action==='loadEmbeddingsInline') {await projectRoot();setupTree.setEmbeddingChoices((await llms.ollama.listModels()).map(m=>m.id));return;}
+    if(action==='selectEmbeddingInline') {
+      if(!value||!setupTree.availableEmbedding(value))return;
+      await projectRoot();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+      try {const response=await fetch('http://127.0.0.1:11434/api/embed',{method:'POST',redirect:'error',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:value,input:['test']})});if(!response.ok)throw new Error('This model does not support local embeddings.');const data=await response.json() as {embeddings?:unknown};if(!Array.isArray(data.embeddings))throw new Error('Ollama returned no embeddings.');await context.globalState.update('viveka.embedding.model',value);setupTree.refresh();}
+      finally{clearTimeout(timer);}return;
+    }
+    await vscode.commands.executeCommand(`viveka.${action}`);
+  },autoSetupChoices);
+  context.subscriptions.push(vscode.window.registerWebviewViewProvider(SetupPanel.viewId,setupTree,{webviewOptions:{retainContextWhenHidden:true}}));
   let lastUsage: { provider: string; model: string; usage: Usage } | undefined;
   context.subscriptions.push(vscode.commands.registerCommand('viveka.selectProvider', () => report(async () => {
     const picked = await vscode.window.showQuickPick([{ label: 'Ollama (local)', id: 'ollama' as const }, { label: 'OpenRouter (personal key; remote)', id: 'openrouter' as const }], { placeHolder: 'Select LLM provider' });
@@ -78,7 +182,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   })));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.selectModel', () => report(async () => {
     const llm = active(); if (!llm) throw new Error('Select an LLM provider first.');
-    const choices = (await llm.listModels(await accessKey(llm))).map(m => ({ label: m.id, description: llm.id === 'ollama' ? 'local' : m.free ? 'free' : m.promptPrice === undefined || m.completionPrice === undefined ? 'pricing unavailable' : `paid: $${m.promptPrice} input / $${m.completionPrice} output per token`, detail: `${m.contextLength ?? 'Unknown'} context tokens${m.tools === undefined ? '' : m.tools ? ', tools' : ', no tools'}${m.json === undefined ? '' : m.json ? ', JSON' : ', no JSON'}`, model: m }));
+    const key=await accessKey(llm);
+    connectionState='Listing models';setupTree.refresh();
+    let models: ModelInfo[];
+    try { models=await liveOperation(`Loading ${llm.id} models`,()=>llm.listModels(key)); }
+    catch(error){connectionState='Failed';throw error;}
+    connectionState='Not tested';setupTree.refresh();
+    const choices = models.map(m => ({ label: m.id, description: llm.id === 'ollama' ? 'local' : m.free ? 'free' : m.promptPrice === undefined || m.completionPrice === undefined ? 'pricing unavailable' : `paid: $${m.promptPrice} input / $${m.completionPrice} output per token`, detail: `${m.contextLength ?? 'Unknown'} context tokens${m.tools === undefined ? '' : m.tools ? ', tools' : ', no tools'}${m.json === undefined ? '' : m.json ? ', JSON' : ', no JSON'}`, model: m }));
     if (!choices.length) throw new Error(llm.id === 'ollama' ? 'No local models found. Pull a model with Ollama, then retry.' : 'No models returned. Check your key and provider status.');
     const picked = await vscode.window.showQuickPick(choices, { placeHolder: 'Choose a model; paid models may charge your account' });
     if (picked) { await context.globalState.update(modelKey(llm.id), picked.model.id); connectionState='Not tested'; }
@@ -86,12 +196,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(vscode.commands.registerCommand('viveka.testProvider', () => report(async () => {
     if (!vscode.workspace.isTrusted) throw new Error('Trust this workspace before testing a provider.');
     connectionState='Not tested';const llm = active(), model = llm && selectedModel(llm.id); if (!llm || !model) throw new Error('Select an LLM provider and model first.');
-    const key = await accessKey(llm), models = await llm.listModels(key);
+    const key = await accessKey(llm);
+    connectionState='Checking model';setupTree.refresh();
+    let models: ModelInfo[];
+    try { models=await liveOperation(`Checking ${llm.id} model`,()=>llm.listModels(key)); }
+    catch(error){connectionState='Failed';throw error;}
     const chosen = models.find(m => m.id === model); if (!chosen) throw new Error(`Selected model ${model} is unavailable. Select a model again.`);
     const remote = llm.id === 'openrouter';
     const consent = await vscode.window.showWarningMessage(`Send a short test prompt to ${llm.id} / ${model}? ${remote ? 'This sends data outside your machine and may charge your personal account.' : 'This runs local inference.'}`, { modal: true }, 'Test');
     if (consent !== 'Test') return;
-    const response = await llm.infer(model, key); connectionState='Connected'; if (response.usage) lastUsage = { provider: llm.id, model, usage: response.usage };
+    connectionState='Testing';setupTree.refresh();
+    let response;
+    try { response = await liveOperation(`Testing ${llm.id} / ${model}`,()=>llm.infer(model,key)); connectionState='Connected'; }
+    catch(error){connectionState='Failed';throw error;}
+    if (response.usage) lastUsage = { provider: llm.id, model, usage: response.usage };
     void vscode.window.showInformationMessage(`${llm.id} / ${model} responded: ${response.text.slice(0, 100)}. Use View Usage for provider-reported usage.`);
   })));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.viewProviderStatus', () => report(async () => {
@@ -128,15 +246,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   async function report(action: () => Promise<void>): Promise<void> { try { await action(); } catch (error) { log.appendLine(String(error)); void vscode.window.showErrorMessage(String(error)); } finally { setupTree?.refresh(); } }
   context.subscriptions.push(vscode.commands.registerCommand('viveka.selectPython', () => report(async () => {
     await projectRoot();
-    const discovered = await runtime.discover();
+    const discovered = await liveOperation('Finding local Python interpreters',()=>runtime.discover());
     const choices = discovered.map(p => ({ label: `${p.compatible ? '$(check)' : '$(warning)'} Python ${p.version}`, description: p.executable, path: p.executable }));
-    const picked = await vscode.window.showQuickPick([...choices, { label: 'Browse to Python executable…', description: '', path: '' }], { placeHolder: 'Python 3.12 or newer is supported' });
+    const picked = await vscode.window.showQuickPick([...choices, { label: 'Browse to Python executableâ€¦', description: '', path: '' }], { placeHolder: 'Python 3.12 or newer is supported' });
     if (!picked) return;
     let path = picked.path;
     if (!path) { const uri = await vscode.window.showOpenDialog({ canSelectFiles: true, canSelectFolders: false, canSelectMany: false }); if (!uri?.[0] || uri[0].scheme !== 'file') return; path = uri[0].fsPath; }
     const found = await runtime.discover(path);
     if (!found[0]?.compatible) throw new Error('Select a working Python 3.12 or newer interpreter.');
     await context.workspaceState.update(selectionKey, found[0].executable);
+    await context.workspaceState.update('viveka.python.version',found[0].version);
     void vscode.window.showInformationMessage(`Selected Python ${found[0].version}: ${found[0].executable}`);
   })));
   async function setup(repair: boolean): Promise<void> { await report(async () => {
@@ -145,16 +264,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (!selected) throw new Error('Python 3.12 or newer was not found. Install it or use Select Python Interpreter.');
     const answer = await vscode.window.showWarningMessage(`Create or ${repair ? 'repair' : 'prepare'} .venv in ${root} and install ${course.runtime?.requirements ?? 'no dependencies'} using ${selected}?`, { modal: true }, 'Continue');
     if (answer !== 'Continue') return;
-    log.show(true);
-    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Viveka environment setup', cancellable: false }, () => runtime.setup(root, course, selected, repair));
-    environmentState='Prepared';status.text = '$(check) Viveka: environment prepared';
+    environmentState='Preparing';setupTree.refresh();
+    try { await liveOperation('Viveka environment setup', () => runtime.setup(root, course, selected, repair)); environmentState='Prepared'; }
+    catch(error){environmentState='Failed';throw error;}
+    status.text = '$(check) Viveka: environment prepared';
     void vscode.window.showInformationMessage('Environment setup complete. Run Check Environment for diagnostics.');
   }); }
   context.subscriptions.push(vscode.commands.registerCommand('viveka.prepareEnvironment', () => setup(false)));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.repairEnvironment', () => setup(true)));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.diagnostics', () => report(async () => {
-    const root = await projectRoot(); const checks = await runtime.check(root, course);
-    log.clear(); for (const check of checks) log.appendLine(`${check.ok ? 'OK' : 'ACTION'} ${check.message}`);
+    const root = await projectRoot();environmentState='Checking';setupTree.refresh();
+    let checks;
+    try { checks = await liveOperation('Viveka environment check', () => runtime.check(root, course, check=>log.appendLine(`${check.ok?'OK':'ACTION'} ${check.message}`))); }
+    catch(error){environmentState='Failed';throw error;}
     environmentState=checks.every(check => check.ok)?'Ready':'Needs attention';status.text = checks.every(check => check.ok) ? '$(check) Viveka: environment ready' : '$(warning) Viveka: environment needs attention';
     log.show(true);
   })));
@@ -162,34 +284,23 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const root=await projectRoot();
     const consent=await vscode.window.showWarningMessage(`Set up ${root}? Viveka will inspect local Python, create or reuse .venv, install reviewed dependencies, then check the environment.`,{modal:true},'Start setup');
     if(consent!=='Start setup')return;
-    const discovered=await runtime.discover();
+    environmentState='Discovering Python';setupTree.refresh();
+    const discovered=await liveOperation('Viveka guided setup: finding Python',()=>runtime.discover());
     const selected=context.workspaceState.get<string>(selectionKey)??discovered.find(p=>p.compatible)?.executable;
     if(!selected)throw new Error('No compatible Python 3.12 or newer interpreter found. Use Python interpreter in the Setup panel to browse to one.');
     await context.workspaceState.update(selectionKey,selected);
+    await context.workspaceState.update('viveka.python.version',discovered.find(p=>p.executable===selected)?.version);
     setupTree?.refresh();
-    log.show(true);
-    await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:'Viveka guided setup: preparing Python',cancellable:false},()=>runtime.setup(root,course,selected));
-    environmentState='Prepared';setupTree?.refresh();
-    const checks=await vscode.window.withProgress({location:vscode.ProgressLocation.Notification,title:'Viveka guided setup: checking environment',cancellable:false},()=>runtime.check(root,course));
-    log.clear();for(const check of checks)log.appendLine(`${check.ok?'OK':'ACTION'} ${check.message}`);
+    environmentState='Preparing';setupTree.refresh();
+    try { await liveOperation('Viveka guided setup: preparing Python',()=>runtime.setup(root,course,selected));environmentState='Prepared'; }
+    catch(error){environmentState='Failed';throw error;}
+    setupTree.refresh();environmentState='Checking';setupTree.refresh();
+    let checks;
+    try { checks=await liveOperation('Viveka guided setup: checking environment',()=>runtime.check(root,course,check=>log.appendLine(`${check.ok?'OK':'ACTION'} ${check.message}`))); }
+    catch(error){environmentState='Failed';throw error;}
     environmentState=checks.every(check=>check.ok)?'Ready':'Needs attention';setupTree?.refresh();
-    if(!checks.every(check=>check.ok)){log.show(true);throw new Error('Environment needs attention. Review the Viveka Labs Execution log, then retry Guided Setup.');}
-    const chosen=await vscode.window.showQuickPick([{label:'Ollama (local)',id:'ollama' as const},{label:'OpenRouter (personal key; remote)',id:'openrouter' as const}],{placeHolder:'Choose a provider for this project'});
-    if(!chosen)return;
-    await context.globalState.update(providerKey,chosen.id);connectionState='Not tested';setupTree?.refresh();
-    let key=await accessKey(llms[chosen.id]);
-    if(chosen.id==='openrouter'&&!key){const input=await vscode.window.showInputBox({prompt:'Personal OpenRouter API key',password:true,ignoreFocusOut:true});if(!input)return;key=input.trim();await context.secrets.store(secretKey,key);}
-    const llm=llms[chosen.id];
-    const options=(await llm.listModels(key)).map(model=>({label:model.id,description:llm.id==='ollama'?'local':model.free?'free':'may be paid',model}));
-    if(!options.length)throw new Error('No models available. Check the provider and retry from the Setup panel.');
-    const model=await vscode.window.showQuickPick(options,{placeHolder:'Choose the model for lesson runs'});
-    if(!model)return;
-    await context.globalState.update(modelKey(llm.id),model.model.id);setupTree?.refresh();
-    const test=await vscode.window.showWarningMessage(`Test ${llm.id} / ${model.model.id} now? ${llm.id==='openrouter'?'This sends a short prompt outside your machine and may charge your personal account.':'This runs local inference.'}`,{modal:true},'Test connection','Later');
-    if(test!=='Test connection')return;
-    const response=await llm.infer(model.model.id,key);
-    connectionState='Connected';if(response.usage)lastUsage={provider:llm.id,model:model.model.id,usage:response.usage};setupTree?.refresh();
-    void vscode.window.showInformationMessage(`${llm.id} / ${model.model.id} responded: ${response.text.slice(0,100)}. Setup complete.`);
+    if(!checks.every(check=>check.ok)){throw new Error('Environment needs attention. Review the Viveka Labs Execution log, then retry Guided Setup.');}
+    void vscode.window.showInformationMessage('Python is ready. Choose your provider and model in the Viveka Setup panel, then use Test connection.');
   })));
   let lastLesson: string | undefined;
   context.subscriptions.push(vscode.commands.registerCommand('viveka.runLesson', (id?: string) => report(async () => {

@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseCourse } from '../../content/catalogue';
-import { importFailure, probe, processResult, safeProjectFile, supportsPython, venvPython } from '../../runtime/python';
+import { importFailure, probe, processResult, PythonRuntimeProvider, safeProjectFile, supportsPython, venvPython } from '../../runtime/python';
 
 test('missing interpreter and path with spaces', async () => {
   await assert.rejects(probe('definitely-not-a-python-command'));
@@ -51,4 +51,14 @@ test('import diagnostics distinguish policy block, native failure and missing pa
   assert.doesNotMatch(blocked, /Run Repair Environment/);
   assert.match(importFailure('xxhash', "ModuleNotFoundError: No module named 'xxhash'"), /xxhash is missing/);
   assert.match(importFailure('langgraph.graph', 'ImportError: DLL load failed while importing meteorjson: missing dependency'), /Run Repair Environment/);
+});
+test('environment diagnostics stream a missing venv result immediately', async () => {
+  const root=await mkdtemp(join(tmpdir(),'viveka-check-stream-'));
+  const emitted: string[]=[];
+  const runtime=new PythonRuntimeProvider({appendLine:()=>undefined} as never);
+  const course=parseCourse(JSON.stringify({schemaVersion:1,id:'test',version:'1.0.0',title:'Test',description:'',overview:'content/intro.md',projectRoot:'project',lessons:[{id:'intro',title:'Intro',content:'content/intro.md',objectives:[],instructions:[],prerequisites:[],videoUrl:null,files:[],datasets:[],expectedBehaviour:'',hints:[]}]}));
+  const results=await runtime.check(root,course,item=>emitted.push(item.message));
+  assert.equal(results.length,1);
+  assert.match(emitted[0],/Virtual environment missing/);
+  assert.equal(emitted[0],results[0].message);
 });

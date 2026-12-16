@@ -22,13 +22,13 @@ export function importFailure(name: string, output: string): string {
   if (missing) return `${name} cannot import because ${missing} is missing. Run Repair Environment, then retry Check Environment.\nDetails:\n${output}`;
   return `${name} import failed. Review the traceback and repair the environment or lesson source as appropriate.\nDetails:\n${output}`;
 }
-export interface RuntimeProvider { discover(selected?: string): Promise<Probe[]>; check(root: string, course: Course): Promise<Diagnostic[]>; setup(root: string, course: Course, selected: string, repair?: boolean): Promise<void>; run(root: string, course: Course, lesson: Lesson, env?: Record<string, string | null>): Promise<void>; stop(root: string): Promise<void> }
+export interface RuntimeProvider { discover(selected?: string): Promise<Probe[]>; check(root: string, course: Course, onDiagnostic?: (diagnostic: Diagnostic) => void): Promise<Diagnostic[]>; setup(root: string, course: Course, selected: string, repair?: boolean): Promise<void>; run(root: string, course: Course, lesson: Lesson, env?: Record<string, string | null>): Promise<void>; stop(root: string): Promise<void> }
 export const venvPython = (root: string): string => join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
 const versionCode = 'import json,sys; print(json.dumps({"executable":sys.executable,"version":"%d.%d.%d"%sys.version_info[:3]}))';
 export async function processResult(exe: string, args: string[], cwd?: string, timeout = 10000, onOutput?: (text: string) => void): Promise<{ code: number | null; output: string }> {
   return new Promise((done, fail) => {
     const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^VIVEKA_|.*(?:KEY|TOKEN|SECRET|PASSWORD|AUTH|CREDENTIAL)$/i.test(name)));
-    const child = spawn(exe, args, { cwd, shell: false, windowsHide: true, env: { ...cleanEnv, PYTHONNOUSERSITE: '1' } });
+    const child = spawn(exe, args, { cwd, shell: false, windowsHide: true, env: { ...cleanEnv, PYTHONNOUSERSITE: '1', PYTHONUNBUFFERED: '1' } });
     let output = '';
     const timer = setTimeout(() => child.kill(), timeout);
     child.on('error', error => { clearTimeout(timer); fail(error); });
@@ -61,39 +61,40 @@ export class PythonRuntimeProvider implements RuntimeProvider {
     const found = await Promise.all(candidates.map(async c => { try { return await probe(c.exe, c.prefix); } catch { return undefined; } }));
     return [...new Map(found.filter((p): p is Probe => !!p).map(p => [p.executable, p])).values()];
   }
-  async check(root: string, course: Course): Promise<Diagnostic[]> {
+  async check(root: string, course: Course, onDiagnostic?: (diagnostic: Diagnostic) => void): Promise<Diagnostic[]> {
     const result: Diagnostic[] = [];
+    const emit = (diagnostic: Diagnostic): void => { result.push(diagnostic); onDiagnostic?.(diagnostic); };
     const python = venvPython(root);
     try {
       if ((await lstat(join(root, '.venv'))).isSymbolicLink() || (await lstat(python)).isSymbolicLink()) throw new Error('Unexpected environment symlink.');
       const p = await probe(python);
-      result.push({ ok: p.compatible, message: `Python ${p.version} at ${p.executable}${p.compatible ? '' : '; select Python 3.12 or newer and repair the environment'}` });
-    } catch (error) { result.push({ ok: false, message: `Virtual environment missing or invalid: ${String(error)}. Run Setup Environment.` }); return result; }
-    try { await stat(join(root, '.viveka', 'project.json')); result.push({ ok: true, message: 'Project identity is readable.' }); }
-    catch { result.push({ ok: false, message: 'Project metadata is inaccessible; check workspace permissions.' }); }
+      emit({ ok: p.compatible, message: `Python ${p.version} at ${p.executable}${p.compatible ? '' : '; select Python 3.12 or newer and repair the environment'}` });
+    } catch (error) { emit({ ok: false, message: `Virtual environment missing or invalid: ${String(error)}. Run Setup Environment.` }); return result; }
+    try { await stat(join(root, '.viveka', 'project.json')); emit({ ok: true, message: 'Project identity is readable.' }); }
+    catch { emit({ ok: false, message: 'Project metadata is inaccessible; check workspace permissions.' }); }
     if (course.runtime?.requirements) {
       try {
         const file = await safeProjectFile(root, course.runtime.requirements);
         const lines = (await readFile(file, 'utf8')).split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('#'));
         for (const line of lines) {
           const match = /^([A-Za-z0-9_.-]+)==([A-Za-z0-9_.+-]+)$/.exec(line);
-          if (!match) { result.push({ ok: false, message: `Unsupported or unlocked requirement ${line}; review the dependency file.` }); continue; }
+          if (!match) { emit({ ok: false, message: `Unsupported or unlocked requirement ${line}; review the dependency file.` }); continue; }
           const found = await processResult(python, ['-c', 'import importlib.metadata,sys; print(importlib.metadata.version(sys.argv[1]))', match[1]], root);
           const version = found.output.trim();
-          result.push({ ok: found.code === 0 && version === match[2], message: found.code === 0 && version === match[2] ? `${match[1]} ${version} installed.` : `${match[1]} requires ${match[2]}, found ${found.code === 0 ? version : 'missing'}; run Repair Environment.` });
+          emit({ ok: found.code === 0 && version === match[2], message: found.code === 0 && version === match[2] ? `${match[1]} ${version} installed.` : `${match[1]} requires ${match[2]}, found ${found.code === 0 ? version : 'missing'}; run Repair Environment.` });
         }
         const check = await processResult(python, ['-m', 'pip', 'check'], root, 30000);
-        result.push({ ok: check.code === 0, message: check.code === 0 ? `No conflicts among installed packages (${file}); required packages checked separately.` : `Dependency conflict: ${check.output}. Run Repair Environment.` });
-      } catch (error) { result.push({ ok: false, message: `Dependency check failed: ${String(error)}` }); }
+        emit({ ok: check.code === 0, message: check.code === 0 ? `No conflicts among installed packages (${file}); required packages checked separately.` : `Dependency conflict: ${check.output}. Run Repair Environment.` });
+      } catch (error) { emit({ ok: false, message: `Dependency check failed: ${String(error)}` }); }
     }
     for (const name of course.runtime?.imports ?? []) {
       const check = await processResult(python, ['-c', `import ${name}`], root);
       const ok = check.code === 0;
-      result.push({ ok, message: ok ? `${name} imports.` : importFailure(name, check.output) });
+      emit({ ok, message: ok ? `${name} imports.` : importFailure(name, check.output) });
     }
     for (const lesson of course.lessons) if (lesson.run) {
       try { await safeProjectFile(root, `${lesson.run.module.replaceAll('.', '/')}.py`); }
-      catch { result.push({ ok: false, message: `${lesson.title}: entry point missing or unsafe; restore the reviewed project file.` }); }
+      catch { emit({ ok: false, message: `${lesson.title}: entry point missing or unsafe; restore the reviewed project file.` }); }
     }
     return result;
   }
@@ -116,7 +117,7 @@ export class PythonRuntimeProvider implements RuntimeProvider {
       let previous = ''; try { previous = await readFile(stamp, 'utf8'); } catch { /* first setup */ }
       if (repair || previous !== hash) {
         this.log.appendLine(`Installing reviewed dependencies from ${file}`);
-        const installed = await processResult(python, ['-m', 'pip', 'install', '-r', file], root, 600000, text => this.log.append(text));
+        const installed = await processResult(python, ['-u', '-m', 'pip', 'install', '--progress-bar', 'off', '-r', file], root, 600000, text => this.log.append(text));
         if (installed.code !== 0) throw new Error('Dependency installation failed. See execution logs and use Repair Environment.');
         const consistency = await processResult(python, ['-m', 'pip', 'check'], root, 30000);
         if (consistency.code !== 0) throw new Error(`Dependency conflict: ${consistency.output}`);
@@ -152,3 +153,4 @@ export class PythonRuntimeProvider implements RuntimeProvider {
     this.log.appendLine(`Stop requested for ${active.lesson}; verify child processes have exited.`);
   }
 }
+

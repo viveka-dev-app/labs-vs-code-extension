@@ -1,35 +1,70 @@
 import * as vscode from 'vscode';
+import { randomBytes } from 'node:crypto';
 
-type Node = { kind: 'group'; id: 'environment'|'provider' } | { kind: 'action'; id: string; label: string; command: string; description?: string };
-export interface SetupState { python?: string; environment: string; provider: string; model?: string; connection: string }
-export class SetupTree implements vscode.TreeDataProvider<Node> {
-  private readonly changed = new vscode.EventEmitter<Node|undefined>();
-  readonly onDidChangeTreeData = this.changed.event;
-  constructor(private readonly state: () => SetupState) {}
-  refresh(): void { this.changed.fire(undefined); }
-  getChildren(element?: Node): Node[] {
-    if (!element) return [{kind:'group',id:'environment'},{kind:'group',id:'provider'}];
-    if(element.kind==='action')return [];
-    const s=this.state();
-    return element.id==='environment' ? [
-      {kind:'action',id:'python',label:'Python interpreter',description:s.python??'Not selected',command:'viveka.selectPython'},
-      {kind:'action',id:'prepare',label:'Prepare environment',description:s.environment,command:'viveka.prepareEnvironment'},
-      {kind:'action',id:'check',label:'Check environment',command:'viveka.diagnostics'}
-    ] : [
-      {kind:'action',id:'select-provider',label:'Provider',description:s.provider,command:'viveka.selectProvider'},
-      {kind:'action',id:'key',label:'OpenRouter key',description:'Set or forget securely',command:'viveka.configureApiKey'},
-      {kind:'action',id:'model',label:'Model',description:s.model??'Not selected',command:'viveka.selectModel'},
-      {kind:'action',id:'connection',label:'Test connection',description:s.connection,command:'viveka.testProvider'},
-      {kind:'action',id:'embedding',label:'Optional local embeddings',command:'viveka.configureEmbeddingProvider'}
-    ];
+export interface SetupState { python?: string; pythonVersion?: string; environment: string; provider: string; model?: string; connection: string; projectReady: boolean; trusted: boolean; models?: { id: string; label: string }[]; modelsLoading?: boolean; modelsError?: string; pythonChoices?: {executable:string;version:string}[]; embeddingChoices?: string[]; embeddingModel?: string }
+export function setupCount(s: SetupState): number { return Number(!!s.python)+Number(s.environment==='Ready')+Number(s.provider!=='Not selected')+Number(!!s.model)+Number(s.connection==='Connected'); }
+const actions = new Set(['guidedSetup','prepareEnvironment','diagnostics','testProvider','viewExecutionLogs','selectProviderInline','loadModelsInline','selectModelInline','saveKeyInline','forgetKeyInline','discoverPythonInline','selectPythonInline','browsePythonInline','loadEmbeddingsInline','selectEmbeddingInline']);
+const escape = (value: string): string => value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] ?? c));
+function stateKind(value: string): 'ready'|'running'|'failed'|'pending' {
+  if(['Ready','Prepared','Connected'].includes(value))return 'ready';
+  if(/ing\b|Discovering/.test(value))return 'running';
+  if(/Needs attention|Failed|Timed out/.test(value))return 'failed';
+  return 'pending';
+}
+function badge(value: string, kind: ReturnType<typeof stateKind>): string { return `<span class="badge ${kind}">${escape(value)}</span>`; }
+function row(icon: string, label: string, value: string, kind: ReturnType<typeof stateKind>, action?: string): string {
+  return `<div class="row"><span class="state-icon ${kind}" aria-hidden="true">${icon}</span><span class="row-label">${escape(label)}</span>${action?`<button class="text-action" data-action="${action}">${escape(value)}</button>`:badge(value,kind)}</div>`;
+}
+function button(action: string, label: string, primary = false, disabled = false): string { return `<button data-action="${action}" class="${primary?'primary':'secondary'}"${disabled?' disabled':''}>${escape(label)}</button>`; }
+export function renderSetupHtml(state: SetupState, nonce: string): string {
+  const count=setupCount(state), envKind=stateKind(state.environment), connectionKind=stateKind(state.connection);
+  const pythonLabel=state.python?([state.pythonVersion?'Python '+state.pythonVersion+' - ':'',state.python].join('')):'Choose interpreter';
+  const canExecute=state.projectReady&&state.trusted;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';"><title>Viveka setup</title><style nonce="${nonce}">
+  *{box-sizing:border-box}body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);background:var(--vscode-sideBar-background);margin:0;padding:12px;line-height:1.4}.heading{display:flex;align-items:center;gap:10px;margin:0 0 10px}.heading h2{font-size:1.25rem;margin:0}.heading .symbol{font-size:1.5rem;color:var(--vscode-textLink-foreground)}.progress-row{display:flex;align-items:center;gap:10px;margin:0 0 16px}.track{height:7px;border-radius:7px;flex:1;min-width:30px;background:var(--vscode-panel-border);overflow:hidden}.fill{height:100%;background:var(--vscode-progressBar-background);opacity:1}.progress-label{white-space:nowrap;color:var(--vscode-descriptionForeground)}.card{border:1px solid var(--vscode-panel-border);border-radius:6px;padding:12px;margin:0 0 12px;background:var(--vscode-editor-background)}h3{margin:0 0 10px;font-size:1rem}.row{display:flex;align-items:center;gap:7px;min-height:32px;flex-wrap:wrap}.state-icon{width:18px;flex:none;text-align:center;font-weight:bold}.state-icon.ready{color:var(--vscode-testing-iconPassed)}.state-icon.failed{color:var(--vscode-testing-iconFailed)}.state-icon.running{color:var(--vscode-progressBar-background)}.state-icon.pending{color:var(--vscode-descriptionForeground)}.row-label{flex:1;min-width:90px}.badge{padding:2px 7px;border-radius:4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--vscode-badge-background);color:var(--vscode-badge-foreground)}.badge.failed{color:var(--vscode-errorForeground)}.badge.running{color:var(--vscode-textLink-foreground)}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}button{font:inherit;cursor:pointer;border-radius:4px;padding:6px 9px;border:1px solid var(--vscode-button-border,transparent)}button.primary{background:var(--vscode-button-background);color:var(--vscode-button-foreground)}button.primary:hover{background:var(--vscode-button-hoverBackground)}button.secondary{background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground)}button.secondary:hover{background:var(--vscode-button-secondaryHoverBackground)}button.text-action{border:0;background:transparent;color:var(--vscode-textLink-foreground);padding:3px;text-align:left;max-width:100%;overflow-wrap:anywhere}button:focus-visible,summary:focus-visible{outline:2px solid var(--vscode-focusBorder);outline-offset:2px}button:disabled{opacity:.55;cursor:not-allowed}.field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.field-label{display:block;color:var(--vscode-descriptionForeground);margin-bottom:4px}.field-button{width:100%;text-align:left;min-height:33px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.minor{color:var(--vscode-descriptionForeground);font-size:.9em}.muted{color:var(--vscode-descriptionForeground)}details{border:1px solid var(--vscode-panel-border);border-radius:5px;padding:9px 12px;background:var(--vscode-editor-background)}summary{cursor:pointer}.footer{margin-top:12px}
+  .fill.p0{width:0}.fill.p1{width:20%}.fill.p2{width:40%}.fill.p3{width:60%}.fill.p4{width:80%}.fill.p5{width:100%}.field-grid button{width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  select,input{width:100%;min-height:34px;padding:5px;border-radius:4px;border:1px solid var(--vscode-dropdown-border);background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);font:inherit}select:focus-visible,input:focus-visible{outline:2px solid var(--vscode-focusBorder);outline-offset:2px}.field-help{font-size:.9em;color:var(--vscode-descriptionForeground);margin:7px 0 0}.inline-details{margin-top:10px}.inline-details input{margin-top:7px}
+  </style></head><body><div class="heading"><span class="symbol" aria-hidden="true">&#9670;</span><h2>Setup</h2></div><div class="progress-row"><div class="track" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${count}"><div class="fill p${count}"></div></div><span class="progress-label">${count} of 5 ready</span></div>
+  ${!state.projectReady?'<p class="muted">Create or open a Viveka project to prepare its environment.</p>':''}
+  <section class="card" aria-label="Python environment"><h3>Python Environment</h3>
+  ${row(state.python?'&#10003;':'&#9675;','Python interpreter',pythonLabel,state.python?'ready':'pending')}
+  <label class="field-label" for="python">Available Python</label><select id="python" data-select="selectPythonInline"${!canExecute?' disabled':''}><option value="">${state.pythonChoices?.length?'Choose interpreter':state.environment==='Discovering Python'?'Detecting Python...':'No compatible Python detected'}</option>${(state.pythonChoices??[]).map(item=>`<option value="${escape(item.executable)}"${state.python===item.executable?' selected':''}>Python ${escape(item.version)} - ${escape(item.executable)}</option>`).join('')}</select><div class="actions">${button('discoverPythonInline','Refresh Python',false,!canExecute)}${button('browsePythonInline','Browse for Python',false,!canExecute)}</div>
+  ${row(envKind==='ready'?'&#10003;':envKind==='failed'?'!':envKind==='running'?'&#8635;':'&#9675;','Prepare environment',state.environment,envKind)}
+  ${row(envKind==='ready'?'&#10003;':'i','Check environment',envKind==='ready'?'Passed':'Run diagnostics',envKind==='ready'?'ready':'pending','diagnostics')}
+  <div class="actions">${button('prepareEnvironment','Prepare environment',true,!canExecute||envKind==='running')}${button('diagnostics','Run diagnostics',false,!canExecute||envKind==='running')}</div></section>
+  <section class="card" aria-label="LLM provider"><h3>LLM Provider</h3><div class="field-grid"><div><label class="field-label" for="provider">Provider</label><select id="provider" data-select="selectProviderInline"><option value="">Choose provider</option><option value="ollama"${state.provider==='ollama'?' selected':''}>Ollama (local)</option><option value="openrouter"${state.provider==='openrouter'?' selected':''}>OpenRouter (personal key)</option></select></div><div><label class="field-label" for="model">Model</label><select id="model" data-select="selectModelInline"${state.provider==='Not selected'||state.modelsLoading?' disabled':''}><option value="">${state.modelsLoading?'Loading models...':state.models?.length?'Choose model':'No models loaded'}</option>${(state.models??[]).map(item=>`<option value="${escape(item.id)}"${state.model===item.id?' selected':''}>${escape(item.label)}</option>`).join('')}</select></div></div><div class="actions">${button('loadModelsInline',state.modelsLoading?'Loading models...':'Refresh models',false,state.provider==='Not selected'||!!state.modelsLoading)}</div>${state.modelsError?`<p class="field-help" role="alert">${escape(state.modelsError)}</p>`:''}
+  <div class="row"><span class="state-icon ${connectionKind}" aria-hidden="true">${connectionKind==='ready'?'&#10003;':connectionKind==='failed'?'!':connectionKind==='running'?'&#8635;':'i'}</span><span>Connection: ${escape(state.connection)}</span></div>
+  <div class="actions">${button('testProvider','Test connection',false,!canExecute||!state.model||connectionKind==='running')}</div><details class="inline-details"><summary>Manage OpenRouter key</summary><p class="minor">Stored only in VS Code SecretStorage. The key is never shown here after saving.</p><label for="openrouter-key">Personal key</label><input id="openrouter-key" type="password" autocomplete="off" placeholder="Enter or replace key"><div class="actions">${button('saveKeyInline','Save key',false)}${button('forgetKeyInline','Forget key',false)}</div></details></section>
+  <details><summary>Optional local embeddings</summary><p class="minor">Configure a local Ollama embedding model only for lessons that use it.</p><label for="embedding">Embedding model</label><select id="embedding" data-select="selectEmbeddingInline"${!canExecute?' disabled':''}><option value="">${state.embeddingModel?escape(state.embeddingModel):'Choose local model'}</option>${(state.embeddingChoices??[]).map(id=>`<option value="${escape(id)}"${state.embeddingModel===id?' selected':''}>${escape(id)}</option>`).join('')}</select><div class="actions">${button('loadEmbeddingsInline','Load local models',false,!canExecute)}</div></details>
+  <div class="footer actions">${button('guidedSetup','Guided setup',false,!canExecute)}${button('viewExecutionLogs','View live output',false)}</div>
+  <script nonce="${nonce}">const api=acquireVsCodeApi();document.addEventListener('click',event=>{const target=event.target;if(!(target instanceof Element))return;const button=target.closest('button[data-action]');if(button&&!button.disabled){const value=button.dataset.action==='saveKeyInline'?document.querySelector('#openrouter-key').value:undefined;api.postMessage({type:'action',action:button.dataset.action,value})}});document.addEventListener('change',event=>{const target=event.target;if(target instanceof HTMLSelectElement&&target.dataset.select)api.postMessage({type:'action',action:target.dataset.select,value:target.value})});</script></body></html>`;
+}
+export class SetupPanel implements vscode.WebviewViewProvider {
+  static readonly viewId='viveka.setup';
+  private view?: vscode.WebviewView;
+  private modelProvider?: string;
+  private models: {id:string;label:string}[]=[];
+  private modelsLoading=false;
+  private modelsError?: string;
+  private pythonChoices: {executable:string;version:string}[]=[];
+  private embeddingChoices: string[]=[];
+  constructor(private readonly state: () => SetupState, private readonly onAction: (action: string, value?: string) => Promise<void>, private readonly onVisible?: () => Promise<void>) {}
+  resolveWebviewView(view: vscode.WebviewView): void {
+    this.view=view;view.webview.options={enableScripts:true,localResourceRoots:[]};
+    view.onDidDispose(()=>{if(this.view===view)this.view=undefined;});
+    view.webview.onDidReceiveMessage((message: unknown)=>{if(!message||typeof message!=='object')return;const value=message as Record<string,unknown>;if(value.type==='action'&&typeof value.action==='string'&&actions.has(value.action)&& (value.value===undefined||typeof value.value==='string'))void this.onAction(value.action,value.value as string|undefined).catch(error=>void vscode.window.showErrorMessage(String(error)));});
+    this.refresh();
+    view.onDidChangeVisibility(()=>{if(view.visible)void this.onVisible?.();});
+    if(view.visible)void this.onVisible?.();
   }
-  getTreeItem(node: Node): vscode.TreeItem {
-    if(node.kind==='group') {
-      const item=new vscode.TreeItem(node.id==='environment'?'Python environment':'LLM provider',vscode.TreeItemCollapsibleState.Expanded);
-      item.id=`viveka.setup.${node.id}`;item.contextValue='viveka.setup.group';return item;
-    }
-    const item=new vscode.TreeItem(node.label,vscode.TreeItemCollapsibleState.None);
-    item.id=`viveka.setup.${node.id}`;item.description=node.description;item.command={command:node.command,title:node.label};item.contextValue='viveka.setup.action';
-    return item;
-  }
+  setModels(provider: string, models: {id:string;label:string}[]): void {this.modelProvider=provider;this.models=models;this.modelsLoading=false;this.modelsError=undefined;this.refresh();}
+  setModelsLoading(provider: string): void {this.modelProvider=provider;this.models=[];this.modelsLoading=true;this.modelsError=undefined;this.refresh();}
+  setModelsError(provider: string, message: string): void {this.modelProvider=provider;this.models=[];this.modelsLoading=false;this.modelsError=message;this.refresh();}
+  clearModels(): void {this.modelProvider=undefined;this.models=[];this.modelsLoading=false;this.modelsError=undefined;this.refresh();}
+  availableModel(provider: string, id: string): boolean {return this.modelProvider===provider&&this.models.some(model=>model.id===id);}
+  setPythonChoices(choices: {executable:string;version:string}[]): void {this.pythonChoices=choices;this.refresh();}
+  availablePython(executable: string): {executable:string;version:string}|undefined {return this.pythonChoices.find(item=>item.executable===executable);}
+  setEmbeddingChoices(choices: string[]): void {this.embeddingChoices=choices;this.refresh();}
+  availableEmbedding(id: string): boolean {return this.embeddingChoices.includes(id);}
+  refresh(): void {if(this.view){const state=this.state();this.view.webview.html=renderSetupHtml({...state,models:this.modelProvider===state.provider?this.models:[],modelsLoading:this.modelProvider===state.provider&&this.modelsLoading,modelsError:this.modelProvider===state.provider?this.modelsError:undefined,pythonChoices:this.pythonChoices,embeddingChoices:this.embeddingChoices},randomBytes(16).toString('hex'));}}
 }

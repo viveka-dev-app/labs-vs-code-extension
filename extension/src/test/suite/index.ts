@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { join } from 'node:path';
 import { loadBundledCourse } from '../../content/catalogue';
 import { lessonActions, renderLessonHtml } from '../../ui/lessonPanel';
-import { SetupTree } from '../../ui/setupTree';
+import { renderSetupHtml, setupCount } from '../../ui/setupTree';
 
 export async function run(): Promise<void> {
   const extension = vscode.extensions.getExtension('viveka-labs-local.viveka-labs');
@@ -19,11 +19,24 @@ export async function run(): Promise<void> {
   for (const command of ['selectProvider','configureApiKey','selectModel','testProvider','configureEmbeddingProvider','viewProviderStatus','viewUsage']) assert.ok(commands.includes(`viveka.${command}`));
   for (const command of ['continueLearning','runTreeLesson','openArtifacts','openSource','runChecks','assessLesson','markComplete','nextLesson']) assert.ok(commands.includes(`viveka.${command}`));
   assert.ok(commands.includes('viveka.guidedSetup'));
-  const setup = new SetupTree(()=>({environment:'Not checked',provider:'Ollama',model:'local-model',connection:'Not tested'}));
-  const groups=setup.getChildren();
-  assert.equal(groups.length,2);
-  assert.equal(setup.getTreeItem(groups[0]).collapsibleState,vscode.TreeItemCollapsibleState.Expanded);
-  assert.ok(setup.getChildren(groups[1]).some(node=>setup.getTreeItem(node).command?.command==='viveka.testProvider'));
+  const setupState={python:'C:/Python/python.exe',pythonVersion:'3.12',environment:'Needs attention',provider:'ollama',model:'local-model',connection:'Not tested',projectReady:true,trusted:true};
+  assert.equal(setupCount(setupState),3);
+  const setupHtml=renderSetupHtml(setupState,'testnonce');
+  assert.match(setupHtml,/role="progressbar"/);
+  assert.match(setupHtml,/3 of 5 ready/);
+  assert.match(setupHtml,/Needs attention/);
+  assert.match(setupHtml,/data-action="prepareEnvironment"/);
+  assert.match(setupHtml,/data-action="viewExecutionLogs"/);
+  assert.match(setupHtml,/data-select="selectProviderInline"/);
+  assert.match(setupHtml,/data-select="selectModelInline"/);
+  assert.match(setupHtml,/Refresh Python/);
+  assert.match(setupHtml,/Refresh models/);
+  assert.doesNotMatch(setupHtml,/Find installed Python first|Load models first/);
+  assert.doesNotMatch(setupHtml,/data-action="selectProvider"/);
+  assert.doesNotMatch(setupHtml,/data-action="selectModel"/);
+  const inlineModels=renderSetupHtml({...setupState,models:[{id:'model-a',label:'Model A'}]},'testnonce');
+  assert.match(inlineModels,/<option value="model-a">Model A<\/option>/);
+  assert.ok(!setupHtml.includes('api_key'));
   const course = loadBundledCourse(join(__dirname,'..','..','..','resources','courses','agentic-ai'));
   const html = renderLessonHtml(course,course.lessons[0],'## A <script>alert(1)</script>',{projectReady:false,trusted:true,provider:'No provider',revealedHints:0},'testnonce');
   assert.match(html,/data-action="createProject"/);
