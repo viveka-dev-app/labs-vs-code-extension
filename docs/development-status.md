@@ -212,3 +212,11 @@ The product owner requested that Find Python and Load available models not be ma
 **Unverified:** Visual rendering of the Setup panel in a real VS Code sidebar was not checked by hand.
 
 **Next recommended step:** Open the extension in the Extension Host and confirm the Setup view shows its Python, provider and model sections, and that the Lab Guide view loads lesson content.
+
+## Courses panel section accordion removed — 16 December 2026
+
+The top-level "Courses" section toggle was removed. The Courses title is now a static label and the course list is always visible. Course cards remain collapsible. `CoursesViewOptions` no longer carries `sectionOpen`; callers and tests were updated.
+
+**Changed files:** `extension/src/ui/coursesView.ts`, `extension/src/ui/coursesPanel.ts`, `extension/src/test/unit/coursesPanel.test.ts`, `extension/src/test/suite/index.ts`.
+
+**Actual checks:** `npm run compile` passed; `npm run lint` passed; `npm run test:unit` passed (25 tests, 0 failed/skipped).

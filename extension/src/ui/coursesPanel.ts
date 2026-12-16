@@ -21,9 +21,8 @@ export class CoursesPanel implements vscode.WebviewViewProvider {
         const action = value.type === 'openLesson' ? this.onOpen(lessonId) : this.onRun(lessonId);
         void action.then(() => this.refresh()).catch(error => void vscode.window.showErrorMessage(String(error)));
       }
-      if (value.type === 'setOpen' && typeof value.open === 'boolean' && (value.scope === 'section' || value.scope === 'course')) {
-        if (value.scope === 'section') void this.state.update('viveka.courses.sectionOpen', value.open);
-        else if (typeof value.id === 'string' && this.courses.some(c => c.id === value.id)) void this.state.update('viveka.courses.expanded', { ...(this.state.get<Record<string, boolean>>('viveka.courses.expanded') ?? {}), [value.id]: value.open });
+      if (value.type === 'setOpen' && typeof value.open === 'boolean' && value.scope === 'course') {
+        if (typeof value.id === 'string' && this.courses.some(c => c.id === value.id)) void this.state.update('viveka.courses.expanded', { ...(this.state.get<Record<string, boolean>>('viveka.courses.expanded') ?? {}), [value.id]: value.open });
       }
     });
     this.refresh();
@@ -31,7 +30,7 @@ export class CoursesPanel implements vscode.WebviewViewProvider {
   setProgress(record: CourseProgress): void { this.progress = record; this.refresh(); }
   refresh(): void {
     if (!this.view) return;
-    const options: CoursesViewOptions = { selectedLessonId: this.selectedLessonId(), sectionOpen: this.state.get<boolean>('viveka.courses.sectionOpen') !== false, expanded: this.state.get<Record<string, boolean>>('viveka.courses.expanded') ?? {} };
+    const options: CoursesViewOptions = { selectedLessonId: this.selectedLessonId(), expanded: this.state.get<Record<string, boolean>>('viveka.courses.expanded') ?? {} };
     this.view.webview.html = renderCoursesHtml(this.courses, this.progress, options, randomBytes(16).toString('hex'));
   }
 }

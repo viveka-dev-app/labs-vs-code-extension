@@ -2,7 +2,7 @@ import { test } from 'node:test';import { strict as assert } from 'node:assert';
 import { loadBundledCourse } from '../../content/catalogue';
 import { CoursesViewOptions, lessonLabel, renderCoursesHtml } from '../../ui/coursesView';
 const course = loadBundledCourse(join(__dirname,'..','..','..','resources','courses','agentic-ai'));
-const open: CoursesViewOptions = { sectionOpen: true, expanded: {} };
+const open: CoursesViewOptions = { expanded: {} };
 const record = { schemaVersion: 1 as const, courseId: course.id, courseVersion: course.version, projectId: 'p', lessons: {
   'l01-concepts': { status: 'completed' as const, attempts: 1, results: {}, updatedAt: '' },
   'l02-setup': { status: 'inProgress' as const, attempts: 1, results: {}, updatedAt: '' },
@@ -28,11 +28,9 @@ test('courses panel renders the bundled course with local progress', () => {
   assert.ok(!html.includes('undefined'));
 });
 test('courses panel shows zero progress without a project and keeps collapse state', () => {
-  const html = renderCoursesHtml([course], undefined, { sectionOpen: false, expanded: { [course.id]: false } }, 'n');
+  const html = renderCoursesHtml([course], undefined, { expanded: { [course.id]: false } }, 'n');
   assert.match(html, /0 of 15 done/);
   assert.match(html, />0%</);
-  assert.match(html, /is-section-collapsed/);
-  assert.match(html, /id="sectionToggle" aria-expanded="false"/);
   assert.match(html, /class="course is-collapsed"/);
   assert.match(html, /data-course="agentic-ai" aria-expanded="false"/);
   assert.doesNotMatch(html, /class="lesson[^"]*is-selected"/);

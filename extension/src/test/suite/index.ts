@@ -39,7 +39,7 @@ export async function run(): Promise<void> {
   assert.match(inlineModels,/<option value="model-a">Model A<\/option>/);
   assert.ok(!setupHtml.includes('api_key'));
   const course = loadBundledCourse(join(__dirname,'..','..','..','resources','courses','agentic-ai'));
-  const coursesHtml=renderCoursesHtml([course],undefined,{sectionOpen:true,expanded:{}},'testnonce');
+  const coursesHtml=renderCoursesHtml([course],undefined,{expanded:{}},'testnonce');
   assert.match(coursesHtml,/class="lesson /);
   assert.match(coursesHtml,/0 of 15 done/);
   assert.match(coursesHtml,/data-course="agentic-ai"/);
