@@ -1,0 +1,18 @@
+{
+  "registryVersion": "2026-12-16-fixture",
+  "currency": "USD",
+  "entries": [
+    {
+      "provider": "fixture",
+      "modelId": "fixture-model",
+      "tier": "standard",
+      "modality": "text",
+      "currency": "USD",
+      "asOf": "2026-12-16",
+      "sourceUrl": "https://example.com/fixture-pricing",
+      "registryVersion": "2026-12-16-fixture",
+      "fixture": true,
+      "usdPerMillion": { "input": 2, "output": 10, "cachedRead": 0.2, "cacheWrite": 0 }
+    }
+  ]
+}

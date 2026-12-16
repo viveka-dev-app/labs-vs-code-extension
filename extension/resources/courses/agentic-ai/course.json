@@ -729,7 +729,13 @@
           "kind": "manual",
           "label": "Explain the observed result and verify it against supplied evidence."
         }
-      ]
+      ],
+      "kind": "capstone",
+      "execution": {
+        "enabled": true,
+        "usageEnabled": true,
+        "simulatorEnabled": true
+      }
     }
   ],
   "runtime": {

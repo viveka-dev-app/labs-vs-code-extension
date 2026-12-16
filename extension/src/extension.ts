@@ -14,6 +14,9 @@ import { safeProjectFile } from './runtime/python';
 import { TraceStore } from './trace/store';
 import { TraceFileTailer } from './trace/tailer';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { summarizeUsage } from './usage/usage';
+import { findPricing, estimateCostUsd, PricingRegistry } from './cost/pricing';
 import { LessonPanel } from './ui/lessonPanel';
 import { SetupPanel } from './ui/setupTree';
 
@@ -31,6 +34,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const assessments = new BasicAssessmentProvider();
   const traceStore = new TraceStore();
   const activeTailers = new Map<string, TraceFileTailer>();
+  let pricingRegistry: PricingRegistry = { registryVersion: 'none', currency: 'USD', entries: [] };
+  try { pricingRegistry = JSON.parse(readFileSync(join(context.extensionPath, 'resources', 'pricing', 'registry.json'), 'utf8')) as PricingRegistry; } catch { /* usage cost unavailable */ }
   let environmentState='Not checked';
   let connectionState='Not tested';
   const panel = new LessonPanel(async (action, lessonId) => {
@@ -50,11 +55,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const requestedRun = typeof m.runId === 'string' ? m.runId : undefined;
     const runId = requestedRun && runs.includes(requestedRun) ? requestedRun : runs[0];
     if (m.type === 'ready' || m.type === 'resync') {
-      if (runId) { const snap = traceStore.snapshot(runId); if (snap) panel.postTraceMessage({ type: 'snapshot', lessonId: lesson, run: snap.run, events: snap.events, revision: snap.revision }); }
+      if (runId) { const snap = traceStore.snapshot(runId); if (snap) { const usageSummary = summarizeUsage(snap.events.map(e=>e.event)); for (const key of Object.keys(usageSummary.byModel)) { const m = usageSummary.byModel[key]; const entry = findPricing(pricingRegistry, m.provider, m.model); m.costUsd = estimateCostUsd({ inputTokens: m.inputTokens, outputTokens: m.outputTokens, cachedReadTokens: null, cacheWriteTokens: null }, entry); } panel.postTraceMessage({ type: 'snapshot', lessonId: lesson, run: snap.run, events: snap.events, revision: snap.revision, usageSummary }); } }
       return;
     }
     if (m.type === 'selectRun' && typeof m.runId === 'string') {
-      if (traceStore.selectRun(m.runId)) { const snap = traceStore.snapshot(m.runId); if (snap) panel.postTraceMessage({ type: 'snapshot', lessonId: lesson, run: snap.run, events: snap.events, revision: snap.revision }); }
+      if (traceStore.selectRun(m.runId)) { const snap = traceStore.snapshot(m.runId); if (snap) { const usageSummary = summarizeUsage(snap.events.map(e=>e.event)); for (const key of Object.keys(usageSummary.byModel)) { const m = usageSummary.byModel[key]; const entry = findPricing(pricingRegistry, m.provider, m.model); m.costUsd = estimateCostUsd({ inputTokens: m.inputTokens, outputTokens: m.outputTokens, cachedReadTokens: null, cacheWriteTokens: null }, entry); } panel.postTraceMessage({ type: 'snapshot', lessonId: lesson, run: snap.run, events: snap.events, revision: snap.revision, usageSummary }); } }
       return;
     }
     if (m.type === 'inspect') {
@@ -356,13 +361,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     traceStore.startRun(runId, lesson.id, Date.now());
     const tailer = new TraceFileTailer(traceStore, runId, tracePath, (w) => log.appendLine(`Trace warning: ${w}`), (r, event, revision) => {
       const snap = traceStore.snapshot(r);
-      panel.postTraceMessage({ type: 'trace.batch', lessonId: lesson.id, baseRevision: revision - 1, revision, events: [event] });
+      const usageSummary = summarizeUsage(traceStore.getEvents(r).map(e=>e.event));
+      for (const key of Object.keys(usageSummary.byModel)) { const m = usageSummary.byModel[key]; const entry = findPricing(pricingRegistry, m.provider, m.model); m.costUsd = estimateCostUsd({ inputTokens: m.inputTokens, outputTokens: m.outputTokens, cachedReadTokens: null, cacheWriteTokens: null }, entry); }
+      panel.postTraceMessage({ type: 'trace.batch', lessonId: lesson.id, baseRevision: revision - 1, revision, events: [event], usageSummary });
       void snap;
     });
     activeTailers.set(runId, tailer);
     tailer.start();
     const startSnap = traceStore.snapshot(runId);
-    if (startSnap) panel.postTraceMessage({ type: 'snapshot', lessonId: lesson.id, run: startSnap.run, events: startSnap.events, revision: startSnap.revision });
+    if (startSnap) { const usageSummary = summarizeUsage(startSnap.events.map(e=>e.event)); panel.postTraceMessage({ type: 'snapshot', lessonId: lesson.id, run: startSnap.run, events: startSnap.events, revision: startSnap.revision, usageSummary }); }
     const record=await progress(); const p=lessonProgress(record,lesson); p.status=p.status==='completed'?'completed':'inProgress'; p.attempts++; p.updatedAt=new Date().toISOString(); record.lessons[lesson.id]=p; record.lastLesson=lesson.id; await saveProgress(record);
     await runtime.run(root, course, lesson, env, runId); panel.runAccepted(lesson.id); lastLesson = lesson.id; status.text = `$(play) Viveka: running ${lesson.title}`;
   })));

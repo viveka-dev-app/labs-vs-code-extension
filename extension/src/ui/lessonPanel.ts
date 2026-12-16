@@ -73,15 +73,25 @@ export function renderLessonHtml(course: Course, lesson: Lesson, body: string, s
 .replay-controls button{min-height:24px;padding:4px 8px;font-size:12px}
 .inspector{font-size:11px;padding:8px;border:1px solid var(--border);border-radius:4px;background:var(--surface);margin:6px 0}
 .error-card{padding:8px;border:1px solid #713939;background:#2b2020;border-radius:4px;margin:6px 0}
+
+.summary-tabs{display:flex;gap:6px;margin:6px 0}
+.summary-view{font-size:12px}
+.summary-row{padding:4px 6px;border-bottom:1px solid var(--border);cursor:pointer}
+.summary-row:hover{background:var(--surface)}
+.summary-group{margin:6px 0;padding-left:8px;border-left:2px solid var(--border)}
+.summary-title{font-weight:600;color:var(--heading)}
+.muted-small{font-size:10px;color:var(--muted)}
+.sim-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:6px 0}
+.sim-grid label{display:flex;flex-direction:column;font-size:11px}
 </style></head><body><div class="shell"><header class="lesson-header"><div class="eyebrow">${escape(course.title)}</div><h1>${escape(lesson.title)}</h1><div class="muted">${lesson.durationMinutes?`${lesson.durationMinutes} min Â· `:''}${escape(current?.status??'Not started')} Â· ${state.progress?completionPercentage(course,state.progress):0}% complete</div>${lesson.run?`<div class="actions">${button('runLesson','Run lesson',!canRun)}</div>`:''}</header><main class="scroll">
   ${!state.projectReady?`<div class="card"><strong>Start a local project</strong><p>Open an existing ${escape(course.version)} project or create a new one to run this lesson.</p><div class="actions">${button('createProject','Create project',!state.trusted)}${button('openProject','Open project',false,true)}</div></div>`:''}
   ${state.projectReady&&!state.trusted?'<div class="card">Trust this workspace to prepare an environment or run code.</div>':''}
   ${video?accordion('video','Video Tutorial',video,lesson.video?.durationSeconds?`${Math.floor(lesson.video.durationSeconds/60)}:${String(lesson.video.durationSeconds%60).padStart(2,'0')}`:''):''}
   ${lesson.content?accordion('guide','Guide',guide):''}
-  ${lesson.execution?.enabled?accordion('flow','Execution Flow','<div id="flow-root" class="flow-root"><div class="run-header" id="run-header">Ready. Run the lesson to capture an execution trace.</div><div class="tabs"><button type="button" class="tab active" data-tab="flow">Flow</button><button type="button" class="tab" data-tab="summary">Summary</button><button type="button" class="tab" data-tab="usage" id="usage-tab" hidden>Usage</button></div><div class="tab-panel" id="tab-flow"><div class="map-wrap"><div id="flow-map" class="flow-map"></div><svg id="flow-svg" class="flow-svg"></svg></div><div class="legend" id="legend">Pending grey · Visited green · Active blue · Failed red</div><div class="current-interaction" id="current-interaction"></div><div class="replay-controls"><button type="button" id="prev-step">Prev</button><button type="button" id="next-step">Next</button><button type="button" id="restart-step">Restart</button><button type="button" id="follow-live">Follow live</button><span id="step-counter"></span></div><div class="inspector" id="inspector"></div><div class="error-card" id="error-card" hidden></div></div><div class="tab-panel" id="tab-summary" hidden>Summary (LG4)</div><div class="tab-panel" id="tab-usage" hidden>Usage (LG5)</div></div>','Ready'):''}
+  ${lesson.execution?.enabled?accordion('flow','Execution Flow','<div id="flow-root" class="flow-root"><div class="run-header" id="run-header">Ready. Run the lesson to capture an execution trace.</div><div class="tabs"><button type="button" class="tab active" data-tab="flow">Flow</button><button type="button" class="tab" data-tab="summary">Summary</button><button type="button" class="tab" data-tab="usage" id="usage-tab" hidden>Usage</button></div><div class="tab-panel" id="tab-flow"><div class="map-wrap"><div id="flow-map" class="flow-map"></div><svg id="flow-svg" class="flow-svg"></svg></div><div class="legend" id="legend">Pending grey · Visited green · Active blue · Failed red</div><div class="current-interaction" id="current-interaction"></div><div class="replay-controls"><button type="button" id="prev-step">Prev</button><button type="button" id="next-step">Next</button><button type="button" id="restart-step">Restart</button><button type="button" id="follow-live">Follow live</button><span id="step-counter"></span></div><div class="inspector" id="inspector"></div><div class="error-card" id="error-card" hidden></div></div><div class="tab-panel" id="tab-summary" hidden><div class="summary-tabs"><button type="button" class="tab active" data-summary="grouped">Grouped</button><button type="button" class="tab" data-summary="chronological">Chronological</button></div><div id="summary-grouped" class="summary-view"></div><div id="summary-chronological" class="summary-view" hidden></div></div><div class="tab-panel" id="tab-usage" hidden><div id="usage-summary" class="inspector"></div><div id="usage-models"></div><div id="usage-cost" class="inspector"></div><div id="simulator" class="inspector" hidden></div></div></div>','Ready'):''}
   <div class="section-body"><div class="card" aria-label="Lesson actions"><strong>Learn by building</strong><p class="muted">${current?`${current.attempts} runs Â· last run: ${escape(current.lastRun??'none')}`:'Open a project to track runs and checks.'}</p><div class="actions">${button('openSource','Open source',!state.projectReady)}${button('stopRun','Stop run',!state.projectReady,true)}${button('runChecks','Run checks',!state.projectReady||!state.trusted||!checks.length)}${button('assessLesson','Assess',!state.projectReady||!state.trusted)}${button('markComplete','Mark complete',!state.projectReady||!state.trusted||!current||!canComplete(lesson,current))}</div><div class="actions">${button('revealHint','Reveal next hint',state.revealedHints>=lesson.hints.length,true)}${button('viewReference','View reference',!lesson.reference,true)}${button('openArtifacts','Open artifacts',!state.projectReady,true)}${button('resetLesson','Reset with backup',!state.projectReady||!state.trusted,true)}</div></div><section><h2>Assessment</h2><ul>${results||'<li>No assessment declared.</li>'}</ul><p class="muted">A successful run does not complete an assessment. Manual checks are learner declarations, not accredited grades.</p></section><nav class="actions" aria-label="Lesson navigation">${button('previousLesson',prev?'Previous lesson':'First lesson',!prev,true)}${button('nextLesson',next?'Next lesson':'Final lesson',!next)}</nav></div>
   </main><footer class="footer">Viveka Labs</footer></div><script nonce="${nonce}">const api=acquireVsCodeApi(),scroll=document.querySelector('.scroll'),saved=api.getState();if(saved?.lessonId===${JSON.stringify(lesson.id)})scroll.scrollTop=saved.scrollTop||0;scroll.addEventListener('scroll',()=>api.setState({lessonId:${JSON.stringify(lesson.id)},scrollTop:scroll.scrollTop}));document.addEventListener('click',event=>{const target=event.target;if(!(target instanceof Element))return;const section=target.closest('button[data-section]');if(section){const open=section.getAttribute('aria-expanded')!=='true';section.setAttribute('aria-expanded',String(open));section.firstElementChild.textContent=open?'âŒ„':'â€º';section.nextElementSibling.hidden=!open;if(!open){section.nextElementSibling.querySelector('video')?.pause();section.nextElementSibling.querySelector('iframe')?.remove()}api.postMessage({type:'section',section:section.dataset.section,open,lessonId:${JSON.stringify(lesson.id)}});return}const button=target.closest('button[data-action]');if(button&&!button.disabled){api.postMessage({type:'action',action:button.dataset.action,lessonId:${JSON.stringify(lesson.id)}});return}const embed=target.closest('button[data-embed]');if(embed){const src=embed.dataset.embed;if(src===${JSON.stringify(embedUri||"")}){const frame=document.createElement('iframe');frame.title='Video tutorial';frame.src=src;frame.allow='encrypted-media; picture-in-picture';frame.allowFullscreen=true;frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');embed.closest('[data-player]').append(frame)}return}const video=target.closest('button[data-video]');if(video){api.postMessage({type:'video',url:video.dataset.video,lessonId:${JSON.stringify(lesson.id)}});return}const link=target.closest('a[href]');if(link){event.preventDefault();api.postMessage({type:'link',url:link.getAttribute('href'),lessonId:${JSON.stringify(lesson.id)}})}});
-let traceState={run:null,events:[],revision:0,cursor:-1,followLive:true,selectedInvocation:null};
+let traceState={run:null,events:[],revision:0,cursor:-1,followLive:true,selectedInvocation:null,usageSummary:null};
 function interactions(){return (traceState.events||[]).filter(e=>e.type==='interaction');}
 function components(){const r=traceState.run;const comps=r&&r.topology&&r.topology.components?r.topology.components:[];const seen=new Set();const out=[];for(const c of comps){if(!seen.has(c.id)){seen.add(c.id);out.push(c);}}for(const e of (traceState.events||[])){if(e.type==='component.discovered'&&e.component&&!seen.has(e.component.id)){seen.add(e.component.id);out.push(e.component);}}return out;}
 function channels(){const r=traceState.run;const chs=r&&r.topology&&r.topology.channels?r.topology.channels:[];const seen=new Set();const out=[];for(const c of chs){if(!seen.has(c.id)){seen.add(c.id);out.push(c);}}for(const e of (traceState.events||[])){if(e.type==='channel.discovered'&&e.channel&&!seen.has(e.channel.id)){seen.add(e.channel.id);out.push(e.channel);}}return out;}
@@ -128,8 +138,8 @@ function colorForState(st){if(st==='active')return '#60a5fa';if(st==='visited'||
 function escapeHtml(v){return String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 window.addEventListener('message',event=>{
   const msg=event.data;if(!msg||typeof msg!=='object')return;
-  if(msg.type==='snapshot'){traceState.run=msg.run||null;traceState.events=msg.events||[];traceState.revision=msg.revision||0;if(traceState.followLive){const ints=interactions();traceState.cursor=ints.length?ints.length-1:-1;}renderTrace();}
-  if(msg.type==='trace.batch'){if(msg.baseRevision!==undefined&&msg.baseRevision!==traceState.revision){api.postMessage({type:'resync',lastRevision:traceState.revision,lessonId:msg.lessonId});return;}traceState.events=traceState.events.concat(msg.events||[]);traceState.revision=msg.revision||traceState.revision;if(traceState.followLive){const ints=interactions();traceState.cursor=ints.length?ints.length-1:-1;}renderTrace();}
+  if(msg.type==='snapshot'){traceState.run=msg.run||null;traceState.events=msg.events||[];traceState.revision=msg.revision||0;traceState.usageSummary=msg.usageSummary||null;if(traceState.followLive){const ints=interactions();traceState.cursor=ints.length?ints.length-1:-1;}renderTrace();}
+  if(msg.type==='trace.batch'){if(msg.baseRevision!==undefined&&msg.baseRevision!==traceState.revision){api.postMessage({type:'resync',lastRevision:traceState.revision,lessonId:msg.lessonId});return;}traceState.events=traceState.events.concat(msg.events||[]);traceState.revision=msg.revision||traceState.revision;if(msg.usageSummary)traceState.usageSummary=msg.usageSummary;if(traceState.followLive){const ints=interactions();traceState.cursor=ints.length?ints.length-1:-1;}renderTrace();}
 });
 // controls
 document.addEventListener('click',e=>{
@@ -141,6 +151,93 @@ document.addEventListener('click',e=>{
   if(t.id==='follow-live'){traceState.followLive=true;const ints=interactions();traceState.cursor=ints.length?ints.length-1:-1;renderTrace();return;}
 },true);
 api.postMessage({type:'ready'});
+const simulatorEnabled = ${lesson.execution?.simulatorEnabled?'true':'false'};
+function renderSummary(){
+  const grouped=document.getElementById('summary-grouped');
+  const chrono=document.getElementById('summary-chronological');
+  if(!grouped||!chrono) return;
+  const ints=interactions();
+  let html='';
+  const pageSize=100;
+  const rows=ints.slice(0,Math.min(ints.length,pageSize));
+  rows.forEach((it,idx)=>{ html+='<div class="summary-row" data-step="'+idx+'"><span class="muted-small">#'+(idx+1)+'</span> '+escapeHtml(it.sourceId)+' -> '+escapeHtml(it.targetId)+' <span class="muted-small">'+escapeHtml(it.label)+'</span></div>'; });
+  if(ints.length>pageSize) html+='<div class="muted-small">Showing '+pageSize+' of '+ints.length+' interactions</div>'
+  chrono.innerHTML=html||'<div class="muted-small">No interactions yet.</div>'
+  const groups=new Map();
+  for(const it of ints){ const key=it.parentInvocationId||it.sourceId; if(!groups.has(key)) groups.set(key,[]); groups.get(key).push(it); }
+  let ghtml='';
+  for(const [key,items] of groups){ ghtml+='<div class="summary-group"><div class="summary-title">'+escapeHtml(key)+'</div>'; for(const it of items){ const step=ints.indexOf(it); ghtml+='<div class="summary-row" data-step="'+step+'">#'+(step+1)+' '+escapeHtml(it.sourceId)+' -> '+escapeHtml(it.targetId)+' '+escapeHtml(it.label)+'</div>'; } ghtml+='</div>'; }
+  grouped.innerHTML=ghtml||'<div class="muted-small">No interactions yet.</div>'
+  document.querySelectorAll('.summary-row').forEach(row=>{ row.addEventListener('click',()=>{const step=Number(row.getAttribute('data-step'));if(!isNaN(step)){traceState.followLive=false;traceState.cursor=step;renderTrace();}}); });
+}
+function renderUsage(){
+  const summaryEl=document.getElementById('usage-summary');
+  const modelsEl=document.getElementById('usage-models');
+  const costEl=document.getElementById('usage-cost');
+  const u=traceState.usageSummary;
+  if(!u){ if(summaryEl) summaryEl.textContent='No usage yet.'; return; }
+  if(summaryEl) summaryEl.innerHTML='Attempts with usage: '+u.attemptsWithUsage+' / '+u.totalAttempts+'<br/>Input: '+u.inputTokens+' · Output: '+u.outputTokens+' · Reasoning: '+u.reasoningTokens+' · Cached read: '+u.cachedReadTokens+'<br/>Total tokens: '+u.totalTokens+'<br/>Coverage: '+escapeHtml(u.coverage);
+  if(modelsEl){ let html=''; for(const key of Object.keys(u.byModel||{})){ const m=u.byModel[key]; html+='<div class="summary-row"><strong>'+escapeHtml(m.model)+'</strong> ('+escapeHtml(m.provider)+') - '+m.attempts+' attempts, '+m.inputTokens+' in / '+m.outputTokens+' out, '+m.totalTokens+' total, cost: '+(m.costUsd===null?'unavailable':'$'+m.costUsd.toFixed(6))+'</div>'; } modelsEl.innerHTML=html||'<div class="muted-small">No model usage.</div>'; }
+  if(costEl) costEl.textContent='Estimated cost uses the bundled pricing registry. Missing rates show unavailable.';
+}
+function renderSimulator(){
+  const el=document.getElementById('simulator'); if(!el) return;
+  if(!simulatorEnabled){ el.hidden=true; return; }
+  el.hidden=false;
+  if(el.dataset.initialized) return;
+  el.dataset.initialized='1';
+  el.innerHTML = '<strong>Enterprise Simulator (capstone only)</strong>'
+    + '<div class="sim-grid">'
+    + '<label>Daily users <input type="number" id="sim-users" value="1000" min="0"></label>'
+    + '<label>Requests/user/day <input type="number" id="sim-req" value="5" min="0" step="0.1"></label>'
+    + '<label>Days/month <input type="number" id="sim-days" value="30" min="1" max="31"></label>'
+    + '<label>Calls/request <input type="number" id="sim-calls" value="6" min="0" step="0.1"></label>'
+    + '<label>Extra attempts/call <input type="number" id="sim-extra" value="0" min="0" step="0.1"></label>'
+    + '<label>Avg input tokens <input type="number" id="sim-in" value="4000" min="0"></label>'
+    + '<label>Avg output tokens <input type="number" id="sim-out" value="1000" min="0"></label>'
+    + '<label>Input rate $/M <input type="number" id="sim-ratein" value="2" min="0" step="0.000001"></label>'
+    + '<label>Output rate $/M <input type="number" id="sim-rateout" value="10" min="0" step="0.000001"></label>'
+    + '</div>'
+    + '<button type="button" id="sim-calc">Calculate</button>'
+    + '<div id="sim-result" class="muted-small"></div>'
+    + '<textarea id="sim-report" rows="8" style="width:100%" readonly></textarea>'
+  const calc=()=>{
+    const users=Number(document.getElementById('sim-users').value)||0;
+    const req=Number(document.getElementById('sim-req').value)||0;
+    const days=Number(document.getElementById('sim-days').value)||1;
+    const calls=Number(document.getElementById('sim-calls').value)||0;
+    const extra=Number(document.getElementById('sim-extra').value)||0;
+    const inp=Number(document.getElementById('sim-in').value)||0;
+    const out=Number(document.getElementById('sim-out').value)||0;
+    const rin=Number(document.getElementById('sim-ratein').value)||0;
+    const rout=Number(document.getElementById('sim-rateout').value)||0;
+    const monthlyRequests=users*req*days;
+    const attemptsPerRequest=calls*(1+extra);
+    const monthlyAttempts=monthlyRequests*attemptsPerRequest;
+    const costPerAttempt=(inp*rin+out*rout)/1e6;
+    const llmMonthly=monthlyAttempts*costPerAttempt;
+    const llmDaily=days?llmMonthly/days:0;
+    const llmAnnual=llmMonthly*12;
+    const llmPerRequest=attemptsPerRequest*costPerAttempt;
+    const res=document.getElementById('sim-result');
+    if(res) res.textContent='Monthly requests: '+monthlyRequests+' | Attempts: '+monthlyAttempts+' | Cost/attempt: $'+costPerAttempt.toFixed(6)+' | Monthly: $'+llmMonthly.toFixed(2)+' | Daily: $'+llmDaily.toFixed(2)+' | Annual: $'+llmAnnual.toFixed(2)+' | Cost/request: $'+llmPerRequest.toFixed(6);
+    const report=document.getElementById('sim-report');
+    if(report) report.value='Viveka capstone simulator (synthetic scenario) Monthly requests: '+monthlyRequests+'; Attempts: '+monthlyAttempts+'; Cost/attempt: $'+costPerAttempt.toFixed(6)+'; Monthly: $'+llmMonthly.toFixed(2)+'; Daily: $'+llmDaily.toFixed(2)+'; Annual: $'+llmAnnual.toFixed(2)+'; Cost/request: $'+llmPerRequest.toFixed(6)+'; Rates are user-entered assumptions, not live quotes.';
+  };
+  document.getElementById('sim-calc')?.addEventListener('click',calc);
+  calc();
+}
+const _renderTrace2=renderTrace;
+renderTrace=function(){_renderTrace2();renderSummary();renderUsage();renderSimulator();};
+// summary tab toggle
+document.addEventListener('click',e=>{
+  const t=e.target;if(!(t instanceof Element))return;
+  const b=t.closest('button[data-summary]');if(!b)return;
+  document.querySelectorAll('button[data-summary]').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  const grouped=document.getElementById('summary-grouped');const chrono=document.getElementById('summary-chronological');
+  if(grouped&&chrono){grouped.hidden=b.dataset.summary!=='grouped';chrono.hidden=b.dataset.summary!=='chronological';}
+},true);
 // initial
 renderTrace();
 </script></body></html>`;

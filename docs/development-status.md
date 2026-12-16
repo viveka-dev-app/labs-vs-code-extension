@@ -297,3 +297,27 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 **Actual checks:** compile, lint, unit (33/33), integration (exit 0).
 
 **Unresolved:** Real trace visual validation blocked by no Python; advanced grouping, summary views remain LG4; usage LG5.
+
+## LG4 implementation — 16 December 2026
+
+**Selected milestone:** LG4 — Grouped and chronological summaries, navigation, scalable grouping.
+
+**Implemented:** Summary tab now has Grouped and Chronological views over normalized interactions. Rows jump replay to the selected step. Paging limit 100. Compile, lint, unit (33/33), integration (exit 0) passed.
+
+**Unresolved:** Real trace validation blocked by no Python; grouping depth/group drill-down remain basic.
+
+## LG5 implementation — 16 December 2026
+
+**Selected milestone:** LG5 — Usage normalization, per-call and aggregate cost, versioned pricing.
+
+**Implemented:** Usage tab shows run totals, coverage, per-model attempts/tokens, and estimated USD cost using a bundled versioned pricing registry. Pure cost and usage modules added. Compile, lint, unit (33/33), integration (exit 0) passed.
+
+**Unresolved:** Registry contains synthetic fixture rates only; production rates need official verification. Real provider usage validation blocked by no live provider.
+
+## LG6 implementation — 16 December 2026
+
+**Selected milestone:** LG6 — Capstone simulator, baseline/optimized comparison, export, release QA.
+
+**Implemented:** Capstone-only Enterprise Simulator added to Usage tab, gated by lesson.execution.simulatorEnabled. Inputs calculate monthly requests, attempts, cost per attempt, monthly/daily/annual totals. Capstone manifest entry marked kind=capstone with execution enabled. Compile, lint, unit (33/33), integration (exit 0) passed.
+
+**Unresolved:** Export is currently copyable textarea report; no file export command. Real runtime and visual gates remain unverified.
