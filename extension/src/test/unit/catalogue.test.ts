@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { join } from 'node:path';
-import { contentPath, loadBundledCourse, parseCourse } from '../../content/catalogue';
+import { contentPath, loadBundledCourse, parseCourse, youtubeVideoId } from '../../content/catalogue';
 import { BundledContentProvider } from '../../content/bundled';
 
 const root = join(__dirname, '..', '..', '..', 'resources', 'courses', 'agentic-ai');
@@ -27,4 +27,22 @@ test('second course uses same contract', () => {
   const course = loadBundledCourse(root);
   const second = parseCourse(JSON.stringify({ ...course, id: 'data-engineering', lessons: [{ ...course.lessons[0], id: 'intro' }] }));
   assert.equal(second.lessons[0].id, 'intro');
+});
+test('optional guide capabilities are validated without changing legacy lessons', () => {
+  const course = loadBundledCourse(root);
+  assert.equal(course.lessons[0].execution, undefined);
+  const capstone = { ...course.lessons[0], kind: 'capstone', execution: { enabled: true, simulatorEnabled: true } };
+  assert.equal(parseCourse(JSON.stringify({ ...course, lessons: [capstone] })).lessons[0].kind, 'capstone');
+  assert.throws(() => parseCourse(JSON.stringify({ ...course, lessons: [{ ...capstone, kind: 'lesson' }] })), /Simulator requires/);
+  assert.throws(() => parseCourse(JSON.stringify({ ...course, lessons: [{ ...capstone, video: { kind: 'local', uri: '../bad.mp4' } }] })), /Unsafe/);
+  assert.throws(() => parseCourse(JSON.stringify({ ...course, lessons: [{ ...capstone, video: { kind: 'external', uri: 'https://evil.test/a' } }] })), /Unsafe video/);
+});
+test('tool calling lesson has a reviewed approved embed for LG1 playback check', () => {
+  const lesson = loadBundledCourse(root).lessons.find(l => l.id === 'l05-tool-calling');
+  assert.ok(lesson);
+  assert.equal(lesson.video?.kind, 'approvedEmbed');
+  assert.equal(lesson.video?.uri, lesson.videoUrl);
+  assert.equal(new URL(lesson.videoUrl!).hostname, 'www.youtube.com');
+  assert.equal(youtubeVideoId(lesson.videoUrl!), 'I1qOfbNVur0');
+  assert.equal(youtubeVideoId('https://evil.test/watch?v=I1qOfbNVur0'),undefined);
 });

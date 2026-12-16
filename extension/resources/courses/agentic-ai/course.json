@@ -197,7 +197,12 @@
       "prerequisites": [
         "01 Agentic AI concepts"
       ],
-      "videoUrl": null,
+      "videoUrl": "https://www.youtube.com/watch?v=I1qOfbNVur0",
+      "video": {
+        "kind": "approvedEmbed",
+        "uri": "https://www.youtube.com/watch?v=I1qOfbNVur0",
+        "title": "OpenAI Function Calling | LLM Tools Essentials"
+      },
       "files": [
         "lessons/l05_tools.py",
         "viveka/agent.py",

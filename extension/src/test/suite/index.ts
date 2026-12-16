@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { strict as assert } from 'node:assert';
 import { join } from 'node:path';
+import { Script } from 'node:vm';
 import { loadBundledCourse } from '../../content/catalogue';
 import { lessonActions, renderLessonHtml } from '../../ui/lessonPanel';
 import { renderSetupHtml, setupCount } from '../../ui/setupTree';
@@ -20,6 +21,7 @@ export async function run(): Promise<void> {
   for (const command of ['selectProvider','configureApiKey','selectModel','testProvider','configureEmbeddingProvider','viewProviderStatus','viewUsage']) assert.ok(commands.includes(`viveka.${command}`));
   for (const command of ['continueLearning','runTreeLesson','openArtifacts','openSource','runChecks','assessLesson','markComplete','nextLesson']) assert.ok(commands.includes(`viveka.${command}`));
   assert.ok(commands.includes('viveka.guidedSetup'));
+  assert.ok(commands.includes('viveka.openLabGuide'));
   const setupState={python:'C:/Python/python.exe',pythonVersion:'3.12',environment:'Needs attention',provider:'ollama',model:'local-model',connection:'Not tested',projectReady:true,trusted:true};
   assert.equal(setupCount(setupState),3);
   const setupHtml=renderSetupHtml(setupState,'testnonce');
@@ -48,6 +50,22 @@ export async function run(): Promise<void> {
   assert.match(html,/data-action="runLesson" disabled/);
   assert.match(html,/data-action="nextLesson"/);
   assert.ok(!html.includes('<script>alert(1)</script>'));
+  assert.match(html,/data-section="guide" aria-expanded="true"/);
+  assert.doesNotMatch(html,/data-section="video"|data-section="flow"/);
+  const videoHtml=renderLessonHtml(course,{...course.lessons[0],videoUrl:'https://www.youtube.com/watch?v=test',execution:{enabled:true}},'Guide',{projectReady:false,trusted:true,provider:'No provider',revealedHints:0},'testnonce');
+  assert.match(videoHtml,/data-section="video" aria-expanded="false"/);
+  assert.match(videoHtml,/data-section="flow" aria-expanded="false"/);
+  const embeddedHtml=renderLessonHtml(course,course.lessons.find(l=>l.id==='l05-tool-calling')!,'Guide',{projectReady:false,trusted:true,provider:'No provider',revealedHints:0},'testnonce');
+  assert.match(embeddedHtml,/data-embed="https:\/\/www.youtube-nocookie.com\/embed\/I1qOfbNVur0"/);
+  assert.match(embeddedHtml,/frame-src https:\/\/www.youtube-nocookie.com/);
+  assert.match(embeddedHtml,/Open on YouTube/);
+  const embeddedScript=embeddedHtml.match(/<script nonce="testnonce">([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(embeddedScript);
+  assert.doesNotThrow(()=>new Script(embeddedScript));
+  const failedHtml=renderLessonHtml(course,course.lessons[0],'',{projectReady:false,trusted:true,provider:'',revealedHints:0,contentError:'missing <asset>'},'testnonce');
+  assert.match(failedHtml,/Retry guide/);
+  assert.match(failedHtml,/missing &lt;asset&gt;/);
+  assert.doesNotMatch(failedHtml,/missing <asset>/);
   assert.ok(lessonActions.has('runLesson') && !lessonActions.has('unknown'));
   await vscode.commands.executeCommand('viveka.openLesson', 'l01-concepts');
   assert.equal(vscode.window.tabGroups.all.flatMap(group=>group.tabs).some(tab=>tab.input instanceof vscode.TabInputWebview && tab.label.includes('Agentic AI concepts')),false,'Lesson guide should not open a webview editor tab');

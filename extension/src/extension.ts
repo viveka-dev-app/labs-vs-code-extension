@@ -30,13 +30,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   let connectionState='Not tested';
   const panel = new LessonPanel(async (action, lessonId) => {
     if (!course?.lessons.some(l => l.id === lessonId)) return;
+    if (action === 'retryGuide') { await vscode.commands.executeCommand('viveka.openLesson', lessonId); return; }
     await vscode.commands.executeCommand(`viveka.${action}`, lessonId);
     if (!['openSource','viewReference','nextLesson','previousLesson'].includes(action)) await refreshLessonPanel(false);
   }, async (url, lessonId) => {
     const lesson = course?.lessons.find(l => l.id === lessonId);
-    if (lesson?.videoUrl === url) await vscode.env.openExternal(vscode.Uri.parse(url));
-  });
-  context.subscriptions.push(vscode.window.registerWebviewViewProvider(LessonPanel.viewId,panel,{webviewOptions:{retainContextWhenHidden:true}}));
+    if (lesson?.videoUrl === url || ((lesson?.video?.kind === 'external' || lesson?.video?.kind === 'approvedEmbed') && lesson.video.uri === url)) await vscode.env.openExternal(vscode.Uri.parse(url));
+  }, join(context.extensionPath, 'resources', 'courses', 'agentic-ai'));
+  context.subscriptions.push(vscode.window.registerWebviewViewProvider(LessonPanel.viewId,panel));
+  context.subscriptions.push(vscode.commands.registerCommand('viveka.openLabGuide', async () => vscode.commands.executeCommand(`${LessonPanel.viewId}.focus`)));
   const coursesPanel = new CoursesPanel(courses, context.workspaceState, () => panel.currentLessonId,
     async lessonId => { await vscode.commands.executeCommand('viveka.openLesson', lessonId); },
     async lessonId => { await vscode.commands.executeCommand('viveka.openLesson', lessonId); await vscode.commands.executeCommand('viveka.runLesson', lessonId); });
@@ -321,7 +323,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const env = launchEnvironment(process.env, lesson.run.requiresLlm ? llm : undefined, model, key);
     if (lesson.run.requiresEmbedding && embedding) env.VIVEKA_EMBED_MODEL = embedding;
     const record=await progress(); const p=lessonProgress(record,lesson); p.status=p.status==='completed'?'completed':'inProgress'; p.attempts++; p.updatedAt=new Date().toISOString(); record.lessons[lesson.id]=p; record.lastLesson=lesson.id; await saveProgress(record);
-    await runtime.run(root, course, lesson, env); lastLesson = lesson.id; status.text = `$(play) Viveka: running ${lesson.title}`;
+    await runtime.run(root, course, lesson, env); panel.runAccepted(lesson.id); lastLesson = lesson.id; status.text = `$(play) Viveka: running ${lesson.title}`;
   })));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.runTreeLesson',(node: unknown)=>report(async()=>{const value=node as {kind?:unknown;lesson?:{id?:unknown}}|undefined;const id=value?.kind==='lesson'&&typeof value.lesson?.id==='string'?value.lesson.id:undefined;if(!id||!course.lessons.some(l=>l.id===id))throw new Error('Choose a course lesson.');await vscode.commands.executeCommand('viveka.openLesson',id);await vscode.commands.executeCommand('viveka.runLesson',id);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.stopRun', () => report(async () => runtime.stop(await projectRoot()))));
@@ -355,15 +357,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const lesson = await defaultCourseLesson();
     if (lesson) await vscode.commands.executeCommand('viveka.openLesson', lesson.id);
   }));
+  let pendingLessonId: string | undefined;
   context.subscriptions.push(vscode.commands.registerCommand('viveka.openLesson', async (id?: string) => {
     if (!course) { void vscode.window.showErrorMessage('The bundled course is unavailable.'); return; }
     let lesson = id ? course.lessons.find(candidate => candidate.id === id) : undefined;
     if (!id) lesson = (await vscode.window.showQuickPick(course.lessons.map(candidate => ({ label: candidate.title, lesson: candidate })), { placeHolder: 'Choose a Viveka lesson' }))?.lesson;
     if (!lesson) { if (id) void vscode.window.showErrorMessage('Unknown Viveka lesson.'); return; }
+    pendingLessonId = lesson.id;
     try {
+      const requestedLessonId = lesson.id;
       let record: Awaited<ReturnType<typeof progress>>|undefined;
       try { record=await progress(); record.lastLesson=lesson.id; const p=lessonProgress(record,lesson); if(p.status==='notStarted')p.status='inProgress'; p.updatedAt=new Date().toISOString(); record.lessons[lesson.id]=p; await saveProgress(record); } catch { /* catalogue remains readable without a project */ }
       const body=await provider.readText(course,lesson.content);
+      if (requestedLessonId !== pendingLessonId) return;
       documents.set(`/lesson/${lesson.id}`,lessonMarkdown(lesson,body));
       await panel.show(course,lesson,body,{projectReady:!!record,trusted:vscode.workspace.isTrusted,provider:describe(),progress:record,revealedHints:context.workspaceState.get<number>(`viveka.hint.${course.version}.${lesson.id}`)??0});
       if (record && lesson.files?.length) {
@@ -374,7 +380,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         } catch { /* source opens only when a valid project is available */ }
       }
       coursesPanel.refresh();
-    }    catch (error) { void vscode.window.showErrorMessage(`Could not open lesson: ${String(error)}`); }
+    }    catch (error) { if(lesson.id===pendingLessonId) await panel.showContentError(course,lesson,String(error)); void vscode.window.showErrorMessage(`Could not open lesson: ${String(error)}`); }
   }));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.createProject', async () => {
     if (!course) { void vscode.window.showErrorMessage('The bundled course is unavailable.'); return; }

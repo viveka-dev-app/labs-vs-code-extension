@@ -20,7 +20,7 @@
         "Other"
     ],
     "engines": {
-        "vscode": "^1.100.0"
+        "vscode": "^1.106.0"
     },
     "main": "./out/extension.js",
     "extensionKind": [
@@ -68,6 +68,7 @@
         "onCommand:viveka.openArtifacts",
         "onCommand:viveka.runTreeLesson",
         "onView:viveka.lessonGuide",
+        "onCommand:viveka.openLabGuide",
         "onView:viveka.setup",
         "onCommand:viveka.guidedSetup"
     ],
@@ -79,6 +80,9 @@
                     "title": "Viveka Labs",
                     "icon": "media/viveka.svg"
                 }
+            ],
+            "secondarySidebar": [
+                { "id": "viveka.labGuide", "title": "Lab Guide", "icon": "media/viveka.svg" }
             ]
         },
         "views": {
@@ -89,20 +93,18 @@
                     "name": "Courses"
                 },
                 {
-                    "type": "webview",
-                    "id": "viveka.lessonGuide",
-                    "name": "Lab Guide",
-                    "icon": "media/viveka.svg"
-                },
-                {
                     "id": "viveka.setup",
                     "name": "Setup",
                     "icon": "media/viveka.svg",
                     "type": "webview"
                 }
+            ],
+            "viveka.labGuide": [
+                { "type": "webview", "id": "viveka.lessonGuide", "name": "Lesson" }
             ]
         },
         "commands": [
+            { "command": "viveka.openLabGuide", "title": "Viveka: Open Lab Guide" },
             {
                 "command": "viveka.openCourse",
                 "title": "Viveka Labs: Open Course"
