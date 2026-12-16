@@ -3,4 +3,9 @@ node_modules/**
 .npm-cache/**
 .vscode-test/**
 .vscode/**
-*.map
+**/*.map
+out/test/**
+tsconfig.json
+eslint.config.mjs
+.gitignore
+**/*.test.js

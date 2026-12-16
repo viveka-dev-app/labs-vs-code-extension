@@ -236,3 +236,21 @@ The top-level "Courses" section toggle was removed. The Courses title is now a s
 **Changed files:** `extension/src/extension.ts`.
 
 **Actual checks:** `npm run compile` passed; `npm run lint` passed; `npm run test:unit` passed (25 tests); `npm run test:integration` passed (exit 0).
+
+## M5 Release candidate — 16 December 2026
+
+Implemented release packaging and documentation for Viveka Labs v0.1.0. Added extension icon, MIT licence, changelog, package metadata and VSIX packaging. Updated .vscodeignore. Created docs/release-readiness.md with acceptance checklist, test results, security audit summary, cross-platform status, known defects and blockers.
+
+**Changed files:** `extension/package.json`, `extension/.vscodeignore`, `extension/LICENSE`, `extension/CHANGELOG.md`, `extension/media/viveka.png`, `docs/release-readiness.md`, `docs/development-status.md`.
+
+**Actual checks:** `npm run compile` passed; `npm run lint` passed; `npm run test:unit` passed (25 tests, 0 failures); `npm run test:integration` passed (exit 0); `vsce package` produced `extension/viveka-labs-0.1.0.vsix` (96 files).
+
+**Known limitations:** live LLM and macOS/Linux validation not performed; visual F5 check not performed; Python not installed in this environment.
+
+## Packaging dependency fix — 16 December 2026
+
+The installed VSIX failed to activate because runtime dependency `ajv` was excluded. The extension is now bundled with esbuild (`npm run bundle`) so `ajv` and `markdown-it` are included in `out/extension.js`. `npm run package` runs compile, bundle and vsce.
+
+**Changed files:** `extension/package.json`, `extension/.vscodeignore`.
+
+**Actual checks:** `npm run compile` passed; `npm run bundle` passed; `npm run package` produced `extension/viveka-labs-0.1.0.vsix` (96 files); VSIX installed successfully in VS Code.
