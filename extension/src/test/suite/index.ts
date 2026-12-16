@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { loadBundledCourse } from '../../content/catalogue';
 import { lessonActions, renderLessonHtml } from '../../ui/lessonPanel';
 import { renderSetupHtml, setupCount } from '../../ui/setupTree';
+import { renderCoursesHtml } from '../../ui/coursesView';
 
 export async function run(): Promise<void> {
   const extension = vscode.extensions.getExtension('viveka-labs-local.viveka-labs');
@@ -38,6 +39,10 @@ export async function run(): Promise<void> {
   assert.match(inlineModels,/<option value="model-a">Model A<\/option>/);
   assert.ok(!setupHtml.includes('api_key'));
   const course = loadBundledCourse(join(__dirname,'..','..','..','resources','courses','agentic-ai'));
+  const coursesHtml=renderCoursesHtml([course],undefined,{sectionOpen:true,expanded:{}},'testnonce');
+  assert.match(coursesHtml,/class="lesson /);
+  assert.match(coursesHtml,/0 of 15 done/);
+  assert.match(coursesHtml,/data-course="agentic-ai"/);
   const html = renderLessonHtml(course,course.lessons[0],'## A <script>alert(1)</script>',{projectReady:false,trusted:true,provider:'No provider',revealedHints:0},'testnonce');
   assert.match(html,/data-action="createProject"/);
   assert.match(html,/data-action="runLesson" disabled/);

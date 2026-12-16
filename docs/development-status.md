@@ -196,3 +196,19 @@ The product owner requested that Find Python and Load available models not be ma
 **Automatic discovery follow-up:** Reopening Setup retries the local Ollama list. When Ollama is unavailable and no provider is selected, the connection returns to Not tested instead of remaining at Listing models. Overlapping local model-list requests share one request; switching to OpenRouter while one is pending does not replace its model choices. Reopening Setup also retries Python discovery when the previous attempt failed or found no compatible interpreter; a successful discovery for the same project is not repeated, and a manual interpreter choice made during discovery is not overwritten.
 
 **Actual checks after the follow-up:** `npm.cmd run compile` passed; `npm.cmd run lint` passed; `npm.cmd run test:unit` passed (21 tests, 0 failed/skipped); `npm.cmd run test:integration` passed in the VS Code extension host (exit 0). Automatic discovery inside a real trusted project and live Ollama model listing were not observed in an F5 session; no live inference was run. The earlier Lesson 03 timeout and M4 end-to-end gates remain open.
+
+## Setup panel render fix — 16 December 2026
+
+**Scope:** Product-owner reported that the SetUp panel failed to render its components.
+
+**Root cause:** `SetupPanel.refresh()` only invoked the `onRefresh` callback (`autoSetupChoices`) and never wrote `view.webview.html`. The webview therefore stayed empty.
+
+**Fix:** `SetupPanel.refresh()` now renders the full HTML document from `snapshot()` using `renderSetupHtml` with a fresh nonce, matching the pattern used by `CoursesPanel` and `LessonPanel`. The constructor now takes `(state, onAction, onVisible?)`; `autoSetupChoices` is wired as the `onVisible` callback so Python and Ollama discovery runs when the Setup view becomes visible. Removed the broken `onRefresh`/`maybeRefresh` indirection. Also added a content security policy meta tag to the Lab Guide fallback HTML.
+
+**Changed files:** `extension/src/ui/setupTree.ts`, `extension/src/ui/lessonPanel.ts`.
+
+**Commands and actual results (from `extension/`):** `npm run compile` passed. `npm run lint` passed. `npm run test:unit` passed (25 tests, 0 failed/skipped). `npm run test:integration` passed (exit 0) in the VS Code 1.151.0 host.
+
+**Unverified:** Visual rendering of the Setup panel in a real VS Code sidebar was not checked by hand.
+
+**Next recommended step:** Open the extension in the Extension Host and confirm the Setup view shows its Python, provider and model sections, and that the Lab Guide view loads lesson content.

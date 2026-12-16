@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { copyFile, mkdir, readdir } from 'node:fs/promises';
 import { BundledContentProvider } from './content/bundled';
 import { Course, Lesson } from './content/catalogue';
-import { CourseTree } from './ui/courseTree';
+import { CoursesPanel } from './ui/coursesPanel';
 import { createProject, readProject } from './workspace/project';
 import { PythonRuntimeProvider } from './runtime/python';
 import { launchEnvironment, LLMProvider, OllamaProvider, OpenRouterProvider, ModelInfo, Usage } from './providers/provider';
@@ -23,8 +23,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   let courses: Course[] = [];
   try { courses = await provider.listCourses(); }
   catch (error) { void vscode.window.showErrorMessage(`Viveka Labs could not load its bundled course: ${String(error)}`); }
-  const tree = new CourseTree(courses);
-  context.subscriptions.push(vscode.window.createTreeView('viveka.courses', { treeDataProvider: tree }));
   const course = courses[0];
   const progressRepo = new LocalProgressRepository(context.globalState);
   const assessments = new BasicAssessmentProvider();
@@ -39,9 +37,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (lesson?.videoUrl === url) await vscode.env.openExternal(vscode.Uri.parse(url));
   });
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(LessonPanel.viewId,panel,{webviewOptions:{retainContextWhenHidden:true}}));
+  const coursesPanel = new CoursesPanel(courses, context.workspaceState, () => panel.currentLessonId,
+    async lessonId => { await vscode.commands.executeCommand('viveka.openLesson', lessonId); },
+    async lessonId => { await vscode.commands.executeCommand('viveka.openLesson', lessonId); await vscode.commands.executeCommand('viveka.runLesson', lessonId); });
+  context.subscriptions.push(vscode.window.registerWebviewViewProvider(CoursesPanel.viewId, coursesPanel));
   async function progress() { if (!course) throw new Error('Course unavailable.'); const root=await projectRoot(); const identity=await readProject(root,course); return progressRepo.load(course,identity.projectId); }
   async function selectedLesson(id?: string) { if (!course) throw new Error('Course unavailable.'); let last: string|undefined; try{last=(await progress()).lastLesson;}catch{/* first lesson remains available without a project */}return course.lessons.find(l=>l.id===(id??panel.currentLessonId??last)) ?? course.lessons[0]; }
-  async function saveProgress(record: Awaited<ReturnType<typeof progress>>) { await progressRepo.save(record); tree.setProgress(record); if(panel.currentLessonId) await refreshLessonPanel(false); }
+  async function saveProgress(record: Awaited<ReturnType<typeof progress>>) { await progressRepo.save(record); coursesPanel.setProgress(record); if(panel.currentLessonId) await refreshLessonPanel(false); }
   async function refreshLessonPanel(reveal: boolean): Promise<void> {
     const lesson=course?.lessons.find(l=>l.id===panel.currentLessonId); if(!lesson)return;
     let record: Awaited<ReturnType<typeof progress>>|undefined;
@@ -117,7 +119,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     return ollamaModelsPromise;
   }
   async function autoSetupChoices(): Promise<void> {
-    void discoverPythonForSetup();
+    try { await discoverPythonForSetup(); }
+    catch(error) { environmentState='Failed'; void vscode.window.showErrorMessage(String(error)); }
     if(active()?.id==='openrouter')return;
     await loadOllamaModels();
   }
@@ -242,7 +245,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     await readProject(folders[0].uri.fsPath, course);
     return folders[0].uri.fsPath;
   }
-  void (async()=>{try{tree.setProgress(await progress());}catch{/* no managed project is open */}})();
+  void (async()=>{try{coursesPanel.setProgress(await progress());}catch{/* no managed project is open */}})();
   async function report(action: () => Promise<void>): Promise<void> { try { await action(); } catch (error) { log.appendLine(String(error)); void vscode.window.showErrorMessage(String(error)); } finally { setupTree?.refresh(); } }
   context.subscriptions.push(vscode.commands.registerCommand('viveka.selectPython', () => report(async () => {
     await projectRoot();
@@ -352,6 +355,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const body=await provider.readText(course,lesson.content);
       documents.set(`/lesson/${lesson.id}`,lessonMarkdown(lesson,body));
       await panel.show(course,lesson,body,{projectReady:!!record,trusted:vscode.workspace.isTrusted,provider:describe(),progress:record,revealedHints:context.workspaceState.get<number>(`viveka.hint.${course.version}.${lesson.id}`)??0});
+      coursesPanel.refresh();
     }    catch (error) { void vscode.window.showErrorMessage(`Could not open lesson: ${String(error)}`); }
   }));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.createProject', async () => {

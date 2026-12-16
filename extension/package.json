@@ -70,6 +70,7 @@
                         "views":  {
                                       "viveka":  [
                                                      {
+                                                         "type":  "webview",
                                                          "id":  "viveka.courses",
                                                          "name":  "Courses"
                                                      },
@@ -253,14 +254,7 @@
                                                              "when":  "view == viveka.setup \u0026\u0026 isWorkspaceTrusted",
                                                              "group":  "navigation@1"
                                                          }
-                                                     ],
-                                      "view/item/context":  [
-                                                                {
-                                                                    "command":  "viveka.runTreeLesson",
-                                                                    "when":  "view == viveka.courses \u0026\u0026 viewItem == viveka.lesson \u0026\u0026 isWorkspaceTrusted",
-                                                                    "group":  "inline@1"
-                                                                }
-                                                            ]
+                                                     ]
                                   }
                     },
     "scripts":  {

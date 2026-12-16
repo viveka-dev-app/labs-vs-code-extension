@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Viveka Labs - Courses panel design</title>
+<style>
+  /* ---------- Canvas ---------- */
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(124,92,255,.28), transparent 60%),
+      radial-gradient(760px 520px at 96% 108%, rgba(34,211,238,.20), transparent 60%),
+      #0b0c12;
+    color:#e8e8ef;
+    padding:28px 24px 40px;
+    display:flex;justify-content:center;
+  }
+  .board{display:flex;gap:34px;align-items:flex-start;flex-wrap:wrap;max-width:1120px;width:100%;justify-content:center}
+
+  /* ---------- Theme variables (VS Code names + fallbacks) ---------- */
+  .stage{
+    width:326px;flex:none;border-radius:16px;overflow:hidden;
+    background:var(--vscode-sideBar-background,#181818);
+    color:var(--vscode-foreground,#cccccc);
+    font-family:var(--vscode-font-family,"Segoe UI",system-ui,sans-serif);
+    font-size:var(--vscode-font-size,13px);
+    box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.07);
+  }
+  .theme-dark{
+    --vscode-sideBar-background:#181818;
+    --vscode-foreground:#d4d4d8;
+    --vscode-descriptionForeground:#8b8b96;
+    --vscode-panel-border:#2a2a31;
+    --vscode-list-hoverBackground:#23232b;
+    --vscode-list-activeSelectionBackground:#2a2a3a;
+    --vscode-textLink-foreground:#7c9cff;
+    --viveka-accent-1:#7c5cff;
+    --viveka-accent-2:#22d3ee;
+    --viveka-amber:#f5a524;
+    --viveka-green:#34d399;
+    --viveka-card:#1d1d24;
+    --viveka-card-2:#1f2030;
+    --viveka-chip:rgba(255,255,255,.07);
+    --viveka-play-fg:#0b0c12;
+    --viveka-shadow:0 10px 26px rgba(0,0,0,.35);
+  }
+  .theme-light{
+    --vscode-sideBar-background:#f6f6f8;
+    --vscode-foreground:#33333c;
+    --vscode-descriptionForeground:#777783;
+    --vscode-panel-border:#e3e3ea;
+    --vscode-list-hoverBackground:#ececf3;
+    --vscode-list-activeSelectionBackground:#e7e9fb;
+    --vscode-textLink-foreground:#4f46e5;
+    --viveka-accent-1:#6d4aff;
+    --viveka-accent-2:#0ea5b7;
+    --viveka-amber:#d97706;
+    --viveka-green:#059669;
+    --viveka-card:#ffffff;
+    --viveka-card-2:#f3f2ff;
+    --viveka-chip:rgba(15,15,30,.06);
+    --viveka-play-fg:#ffffff;
+    --viveka-shadow:0 10px 26px rgba(40,40,90,.12);
+  }
+  .stage svg{display:block}
+
+  /* ---------- Pane chrome ---------- */
+  .pane-top{display:flex;align-items:center;justify-content:space-between;padding:12px 10px 4px 14px}
+  .pane-top .brand{font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--vscode-foreground)}
+  .icon-btn{
+    width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:var(--vscode-foreground);
+    display:grid;place-items:center;cursor:pointer;opacity:.85;transition:background .15s,opacity .15s,transform .15s;
+  }
+  .icon-btn:hover{background:var(--vscode-list-hoverBackground);opacity:1}
+  .icon-btn:active{transform:scale(.94)}
+  .icon-btn:focus-visible,.lesson:focus-visible,.play:focus-visible,.course-head:focus-visible{outline:2px solid var(--viveka-accent-2);outline-offset:-2px}
+
+  .section-head{display:flex;align-items:center;justify-content:space-between;padding:2px 8px 8px 8px}
+  .section-title{
+    display:flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--vscode-foreground);
+    font:inherit;font-weight:700;font-size:12px;letter-spacing:.09em;text-transform:uppercase;cursor:pointer;
+    padding:4px 6px;border-radius:8px;
+  }
+  .section-title:hover{background:var(--vscode-list-hoverBackground)}
+  .section-title .chev{transition:transform .2s ease}
+  .section-title[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+  .section-actions{display:flex;gap:2px}
+
+  /* ---------- Course card ---------- */
+  .course{
+    margin:0 8px 8px;border-radius:14px;
+    background:linear-gradient(165deg,var(--viveka-card-2) 0%,var(--viveka-card) 46%);
+    border:1px solid var(--vscode-panel-border);
+    box-shadow:var(--viveka-shadow);
+    overflow:hidden;position:relative;
+  }
+  .course::before{
+    content:"";position:absolute;inset:0 0 auto 0;height:2px;
+    background:linear-gradient(90deg,var(--viveka-accent-1),var(--viveka-accent-2));
+    opacity:.9;
+  }
+  .course-head{
+    width:100%;display:flex;align-items:center;gap:8px;padding:13px 12px 9px 10px;
+    border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;
+  }
+  .course-head .chev{color:var(--vscode-descriptionForeground);transition:transform .2s ease;flex:none}
+  .course-head[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+  .course-title{font-weight:650;font-size:13.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ver{
+    flex:none;font-size:10.5px;font-weight:600;letter-spacing:.02em;padding:2px 7px;border-radius:999px;
+    background:var(--viveka-chip);color:var(--vscode-descriptionForeground);
+  }
+  .ring{flex:none;position:relative;width:34px;height:34px}
+  .ring svg{width:34px;height:34px;transform:rotate(-90deg)}
+  .ring .track{stroke:var(--viveka-chip);fill:none;stroke-width:3}
+  .ring .bar{stroke:url(#ringGrad);fill:none;stroke-width:3;stroke-linecap:round;transition:stroke-dashoffset .45s ease}
+  .ring .pct{position:absolute;inset:0;display:grid;place-items:center;font-size:9px;font-weight:700;letter-spacing:-.02em;color:var(--vscode-foreground)}
+
+  .course-meta{display:flex;align-items:center;gap:8px;padding:0 12px 10px 30px;font-size:11px;color:var(--vscode-descriptionForeground)}
+  .track{height:4px;border-radius:4px;flex:1;min-width:30px;background:var(--viveka-chip);overflow:hidden}
+  .fill{height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,var(--viveka-accent-1),var(--viveka-accent-2));transition:width .45s ease}
+  .meta-text{white-space:nowrap}
+
+  /* ---------- Lesson rows ---------- */
+  .lessons{list-style:none;margin:0;padding:0 6px 8px}
+  .lesson{
+    position:relative;display:flex;align-items:center;gap:7px;
+    min-height:30px;padding:4px 4px 4px 6px;border-radius:9px;
+    cursor:pointer;transition:background .15s ease;
+  }
+  .lesson:hover{background:var(--vscode-list-hoverBackground)}
+  .lesson.is-selected{background:var(--vscode-list-activeSelectionBackground)}
+  .lesson.is-selected::before{
+    content:"";position:absolute;left:0;top:6px;bottom:6px;width:2.5px;border-radius:3px;
+    background:linear-gradient(180deg,var(--viveka-accent-1),var(--viveka-accent-2));
+  }
+  .lesson .state{flex:none;width:17px;height:17px;display:grid;place-items:center}
+  .lesson .num{flex:none;width:20px;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--vscode-descriptionForeground);opacity:.85}
+  .lesson .title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}
+  .lesson.is-completed .title{color:var(--vscode-descriptionForeground)}
+  .lesson.is-selected .title{font-weight:600;color:var(--vscode-foreground)}
+
+  /* state colours */
+  .state.notStarted{color:var(--vscode-descriptionForeground);opacity:.8}
+  .state.inProgress{color:var(--viveka-amber)}
+  .state.completed{color:var(--viveka-green)}
+  .state .pulse{transform-origin:center;animation:pulse 1.8s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  @media (prefers-reduced-motion:reduce){.state .pulse{animation:none}.ring .bar,.fill{transition:none}}
+
+  /* chips */
+  .chip{
+    flex:none;font-size:10px;font-weight:650;letter-spacing:.02em;padding:2px 7px;border-radius:999px;
+    display:inline-flex;align-items:center;gap:4px;white-space:nowrap;
+  }
+  .chip.amber{color:var(--viveka-amber);background:color-mix(in srgb,var(--viveka-amber) 15%,transparent)}
+  .chip.green{color:var(--viveka-green);background:color-mix(in srgb,var(--viveka-green) 15%,transparent)}
+  .opt{flex:none;display:grid;place-items:center;width:16px;height:16px;color:var(--vscode-descriptionForeground);opacity:.7}
+
+  /* play action */
+  .play{
+    flex:none;width:22px;height:22px;border:0;border-radius:50%;cursor:pointer;
+    background:linear-gradient(135deg,var(--viveka-accent-1),var(--viveka-accent-2));color:var(--viveka-play-fg);
+    display:grid;place-items:center;
+    opacity:0;transform:scale(.8);pointer-events:none;
+    transition:opacity .15s ease,transform .15s ease,box-shadow .15s ease;
+    box-shadow:0 3px 10px color-mix(in srgb,var(--viveka-accent-1) 45%,transparent);
+  }
+  .lesson:hover .play,.lesson:focus-within .play,.lesson.is-selected .play{opacity:1;transform:scale(1);pointer-events:auto}
+  .lesson:hover .chip,.lesson:focus-within .chip,.lesson.is-selected .chip{opacity:0}
+  .play:hover{transform:scale(1.1)!important}
+  .play:active{transform:scale(.95)!important}
+
+  .stage.is-collapsed .lessons,.stage.is-collapsed .course-meta{display:none}
+
+  /* ---------- Spec column ---------- */
+  .spec{width:390px;max-width:100%;display:flex;flex-direction:column;gap:16px}
+  .spec h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em}
+  .spec h1 span{background:linear-gradient(90deg,#a78bfa,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .spec p.lead{margin:6px 0 0;font-size:13px;line-height:1.55;color:#a9a9b8}
+  .card{
+    border-radius:14px;padding:16px 16px 14px;
+    background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);
+    backdrop-filter:blur(6px);
+  }
+  .card h2{margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#9d9db0}
+  .legend{display:grid;grid-template-columns:26px 1fr;gap:5px 8px;align-items:center;font-size:12.5px;line-height:1.4}
+  .legend .ic{display:grid;place-items:center}
+  .legend b{font-weight:650}
+  .legend small{display:block;color:#9d9db0;font-size:11.5px}
+  .spec ul{margin:0;padding:0 0 0 16px;font-size:12.5px;line-height:1.6;color:#c9c9d6}
+  .spec ul b{color:#fff;font-weight:650}
+  .swatches{display:flex;gap:8px;flex-wrap:wrap}
+  .sw{flex:1;min-width:74px;border-radius:10px;padding:8px 8px 7px;font-size:10px;font-weight:600;color:#fff;display:flex;flex-direction:column;gap:14px}
+  .sw i{display:block;width:18px;height:4px;border-radius:4px;background:rgba(255,255,255,.75)}
+  .sw.a{background:linear-gradient(135deg,#7c5cff,#22d3ee)}
+  .sw.b{background:#f5a524;color:#1d1400}
+  .sw.b i{background:rgba(0,0,0,.35)}
+  .sw.c{background:#34d399;color:#032015}
+  .sw.c i{background:rgba(0,0,0,.35)}
+  .theme-toggle{align-self:flex-start;display:inline-flex;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:3px;gap:2px}
+  .theme-toggle button{
+    border:0;background:transparent;color:#c9c9d6;font:inherit;font-size:12px;font-weight:600;
+    padding:5px 12px;border-radius:999px;cursor:pointer;
+  }
+  .theme-toggle button[aria-pressed="true"]{background:linear-gradient(135deg,#7c5cff,#22d3ee);color:#0b0c12}
+  .hint{font-size:11px;color:#8d8d9f;margin-top:4px}
+  @media (max-width:800px){.board{flex-direction:column;align-items:center}}
+</style>
+</head>
+<body>
+<div class="board">
+
+  <!-- ============ PANEL MOCKUP ============ -->
+  <div class="stage theme-dark" id="stage" aria-label="Courses panel mockup">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#7c5cff"/><stop offset="1" stop-color="#22d3ee"/>
+        </linearGradient>
+        <linearGradient id="doneGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#059669"/>
+        </linearGradient>
+      </defs>
+    </svg>
+
+    <div class="pane-top">
+      <span class="brand">Viveka Labs</span>
+      <button class="icon-btn" title="More actions" aria-label="More actions">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="3.2" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="12.8" cy="8" r=".9" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </div>
+
+    <div class="section-head">
+      <button class="section-title" id="sectionToggle" aria-expanded="true">
+        <span class="chev"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+        Courses
+      </button>
+      <div class="section-actions">
+        <button class="icon-btn" title="Continue learning" aria-label="Continue learning"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="8" cy="8" r="5.8"/><path d="M6.6 5.5l3.6 2.5-3.6 2.5z" fill="currentColor" stroke="none"/></svg></button>
+        <button class="icon-btn" title="Create project" aria-label="Create project"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"><path d="M1.8 4.2c0-.7.5-1.2 1.2-1.2h3l1.3 1.4h5.7c.7 0 1.2.5 1.2 1.2v6.2c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2z"/><path d="M8 7v3.4M6.3 8.7h3.4" stroke-linecap="round"/></svg></button>
+        <button class="icon-btn" title="Course progress" aria-label="Course progress"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 13V9.5M6.2 13V6.8M9.8 13V8.4M13.5 13V4"/></svg></button>
+      </div>
+    </div>
+
+    <section class="course">
+      <button class="course-head" id="courseToggle" aria-expanded="true">
+        <span class="chev"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+        <span class="course-title">Agentic AI Engineering</span>
+        <span class="ver">v1.0.4</span>
+        <span class="ring" aria-hidden="true">
+          <svg viewBox="0 0 34 34"><circle class="track" cx="17" cy="17" r="12.5"/><circle class="bar" id="ringBar" cx="17" cy="17" r="12.5"/></svg>
+          <span class="pct" id="ringPct">0%</span>
+        </span>
+      </button>
+      <div class="course-meta">
+        <div class="track"><div class="fill" id="courseFill"></div></div>
+        <span class="meta-text" id="courseMeta">0 of 16 done</span>
+      </div>
+      <ol class="lessons" id="lessons"></ol>
+    </section>
+  </div>
+
+  <!-- ============ SPEC ============ -->
+  <main class="spec">
+    <div>
+      <h1>Courses panel <span>redesign</span></h1>
+      <p class="lead">A calmer, scannable course list for the sidebar. State is shown with a shape + colour icon, not a long word next to every row.</p>
+    </div>
+
+    <div class="card">
+      <h2>State icons</h2>
+      <div class="legend">
+        <span class="ic"><svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="#9a9aa8" stroke-width="1.5" stroke-linecap="round"><circle cx="9" cy="9" r="6.3" stroke-dasharray="2.2 2.5"/></svg></span>
+        <span><b>Not started</b> <small>Dashed ring. Muted. No text chip, so the list stays quiet.</small></span>
+        <span class="ic"><svg width="17" height="17" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="6.3" stroke="#f5a524" stroke-opacity=".28" stroke-width="1.8"/><path d="M9 2.7a6.3 6.3 0 1 1-6.1 7.9" stroke="#f5a524" stroke-width="1.8" stroke-linecap="round"/><circle cx="9" cy="9" r="1.9" fill="#f5a524"/></svg></span>
+        <span><b>In progress</b> <small>Amber open arc + pulsing dot. Also gets a small "In progress" pill.</small></span>
+        <span class="ic"><svg width="17" height="17" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="7" fill="url(#doneGrad)"/><path d="M5.7 9.3l2.2 2.2 4.4-4.6" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span><b>Completed</b> <small>Green filled check. Title drops to muted. "Done" pill.</small></span>
+        <span class="ic"><svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="#9a9aa8" stroke-width="1.4" stroke-linejoin="round"><path d="M3 9l2.6-2.6v5.2zM15 9l-2.6-2.6v5.2z"/><path d="M6.5 9h5" stroke-linecap="round"/></svg></span>
+        <span><b>Optional</b> <small>Small tag icon after the title. Lesson 09a does not count in the course percent.</small></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>What changed</h2>
+      <ul>
+        <li><b>Course card.</b> Soft card with a gradient top line, version pill and a progress ring.</li>
+        <li><b>Number column.</b> "01", "09a" sits in a small muted mono column, so titles line up.</li>
+        <li><b>Less play buttons.</b> The run button appears on hover or on the selected row only.</li>
+        <li><b>Selected row.</b> Tinted fill plus a gradient bar on the left edge.</li>
+        <li><b>Theme safe.</b> All colours use VS Code theme variables, so light and dark themes both work.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Tokens</h2>
+      <div class="swatches">
+        <span class="sw a"><i></i>Accent #7C5CFF → #22D3EE</span>
+        <span class="sw b"><i></i>Active #F5A524</span>
+        <span class="sw c"><i></i>Done #34D399</span>
+      </div>
+      <p class="hint">Click a row to select it. Click the round play button to cycle the state. Use the toggle above to switch theme.</p>
+    </div>
+
+    <div class="theme-toggle" role="group" aria-label="Theme">
+      <button id="btnDark" aria-pressed="true">Dark</button>
+      <button id="btnLight" aria-pressed="false">Light</button>
+    </div>
+  </main>
+</div>
+
+<script>
+(function(){
+  const LESSONS = [
+    ['01','Agentic AI concepts','completed'],
+    ['02','Provider setup','completed'],
+    ['03','LLM APIs','inProgress'],
+    ['04','Building your first AI agent','notStarted'],
+    ['05','Tool calling','notStarted'],
+    ['06','Structured JSON','notStarted'],
+    ['07','Memory','notStarted'],
+    ['08','Deterministic sales data','notStarted'],
+    ['09','Retrieval and generation','notStarted'],
+    ['09a','Optional local embeddings','notStarted',true],
+    ['10','Deterministic graph routing','notStarted'],
+    ['11','Multi-agent communication','notStarted'],
+    ['12','MCP server integration','notStarted'],
+    ['13','Human-in-the-loop workflows','notStarted'],
+    ['14','Agent debugging and evaluation','notStarted'],
+    ['15','Complete industry capstone project','notStarted']
+  ];
+  const STATES = ['notStarted','inProgress','completed'];
+  const LABEL = {notStarted:'Not started', inProgress:'In progress', completed:'Completed'};
+
+  function stateIcon(s){
+    if(s==='completed') return '<svg width="17" height="17" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="7" fill="url(#doneGrad)"/><path d="M5.7 9.3l2.2 2.2 4.4-4.6" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    if(s==='inProgress') return '<svg width="17" height="17" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="6.3" stroke="currentColor" stroke-opacity=".28" stroke-width="1.8"/><path d="M9 2.7a6.3 6.3 0 1 1-6.1 7.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle class="pulse" cx="9" cy="9" r="1.9" fill="currentColor"/></svg>';
+    return '<svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="9" cy="9" r="6.3" stroke-dasharray="2.2 2.5"/></svg>';
+  }
+  const PLAY = '<svg width="10" height="10" viewBox="0 0 12 12"><path d="M3.6 2.2l6.2 3.8-6.2 3.8z" fill="currentColor"/></svg>';
+
+  const list = document.getElementById('lessons');
+  const stage = document.getElementById('stage');
+  let selected = 2;
+  const state = LESSONS.map(l => l[2]);
+
+  function render(){
+    list.innerHTML = LESSONS.map((l,i)=>{
+      const s = state[i];
+      const chip = s==='completed' ? '<span class="chip green">Done</span>' : s==='inProgress' ? '<span class="chip amber">In progress</span>' : '';
+      const opt = l[3] ? '<span class="opt" title="Optional lesson: not counted in course progress" aria-label="Optional lesson"><svg width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M3 9l2.6-2.6v5.2zM15 9l-2.6-2.6v5.2z"/><path d="M6.5 9h5" stroke-linecap="round"/></svg></span>' : '';
+      return `<li class="lesson is-${s}${i===selected?' is-selected':''}" data-i="${i}" role="button" tabindex="0" aria-label="${l[0]} ${l[1]}, ${LABEL[s]}" aria-pressed="${i===selected}">
+        <span class="state ${s}" aria-hidden="true">${stateIcon(s)}</span>
+        <span class="num">${l[0]}</span>
+        <span class="title">${l[1]}</span>
+        ${opt}${chip}
+        <button class="play" data-play="${i}" title="Run lesson" aria-label="Run lesson ${l[1]}">${PLAY}</button>
+      </li>`;
+    }).join('');
+    updateProgress();
+  }
+  function updateProgress(){
+    const req = LESSONS.filter(l=>!l[3]);
+    const done = req.filter((l,k)=>state[LESSONS.indexOf(l)]==='completed').length;
+    const pct = Math.round(100*done/req.length);
+    const C = 2*Math.PI*12.5;
+    const bar = document.getElementById('ringBar');
+    bar.style.strokeDasharray = C;
+    bar.style.strokeDashoffset = C*(1-pct/100);
+    document.getElementById('ringPct').textContent = pct+'%';
+    document.getElementById('courseFill').style.width = pct+'%';
+    document.getElementById('courseMeta').textContent = done+' of '+req.length+' done';
+  }
+  list.addEventListener('click', e=>{
+    const play = e.target.closest('[data-play]');
+    if(play){
+      const i = +play.dataset.play;
+      state[i] = STATES[(STATES.indexOf(state[i])+1)%STATES.length];
+      render(); return;
+    }
+    const row = e.target.closest('.lesson');
+    if(row){ selected = +row.dataset.i; render(); }
+  });
+  list.addEventListener('keydown', e=>{
+    if(e.key!=='Enter' && e.key!==' ') return;
+    const row = e.target.closest('.lesson');
+    if(row){ e.preventDefault(); selected = +row.dataset.i; render(); }
+  });
+
+  document.getElementById('courseToggle').addEventListener('click', e=>{
+    const b = e.currentTarget; const open = b.getAttribute('aria-expanded')==='true';
+    b.setAttribute('aria-expanded', String(!open)); stage.classList.toggle('is-collapsed', open);
+  });
+  document.getElementById('sectionToggle').addEventListener('click', e=>{
+    const b = e.currentTarget; b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded')!=='true'));
+  });
+
+  document.getElementById('btnDark').addEventListener('click', ()=>setTheme('dark'));
+  document.getElementById('btnLight').addEventListener('click', ()=>setTheme('light'));
+  function setTheme(t){
+    stage.classList.toggle('theme-dark', t==='dark');
+    stage.classList.toggle('theme-light', t==='light');
+    document.getElementById('btnDark').setAttribute('aria-pressed', String(t==='dark'));
+    document.getElementById('btnLight').setAttribute('aria-pressed', String(t==='light'));
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -51,7 +51,7 @@ export class LessonPanel implements vscode.WebviewViewProvider {
   private render(): void {
     if(!this.view)return;
     const current=this.current;
-    this.view.webview.html=current?renderLessonHtml(current.course,current.lesson,current.body,current.state,randomBytes(16).toString('hex')):'<!doctype html><html lang="en"><body><p>Select a lesson in the Viveka Labs course explorer.</p></body></html>';
+    this.view.webview.html=current?renderLessonHtml(current.course,current.lesson,current.body,current.state,randomBytes(16).toString('hex')):'<!doctype html><html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\';"></head><body><p>Select a lesson in the Viveka Labs course explorer.</p></body></html>';
   }
   async show(course: Course, lesson: Lesson, body: string, state: LessonViewState, reveal = true): Promise<void> {
     this.current={course,lesson,body,state};
