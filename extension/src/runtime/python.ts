@@ -22,7 +22,7 @@ export function importFailure(name: string, output: string): string {
   if (missing) return `${name} cannot import because ${missing} is missing. Run Repair Environment, then retry Check Environment.\nDetails:\n${output}`;
   return `${name} import failed. Review the traceback and repair the environment or lesson source as appropriate.\nDetails:\n${output}`;
 }
-export interface RuntimeProvider { discover(selected?: string): Promise<Probe[]>; check(root: string, course: Course, onDiagnostic?: (diagnostic: Diagnostic) => void): Promise<Diagnostic[]>; setup(root: string, course: Course, selected: string, repair?: boolean): Promise<void>; run(root: string, course: Course, lesson: Lesson, env?: Record<string, string | null>): Promise<void>; stop(root: string): Promise<void> }
+export interface RuntimeProvider { discover(selected?: string): Promise<Probe[]>; check(root: string, course: Course, onDiagnostic?: (diagnostic: Diagnostic) => void): Promise<Diagnostic[]>; setup(root: string, course: Course, selected: string, repair?: boolean): Promise<void>; run(root: string, course: Course, lesson: Lesson, env?: Record<string, string | null>, runId?: string): Promise<void>; stop(root: string): Promise<void> }
 export const venvPython = (root: string): string => join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
 const versionCode = 'import json,sys; print(json.dumps({"executable":sys.executable,"version":"%d.%d.%d"%sys.version_info[:3]}))';
 export async function processResult(exe: string, args: string[], cwd?: string, timeout = 10000, onOutput?: (text: string) => void): Promise<{ code: number | null; output: string }> {
@@ -54,8 +54,8 @@ export async function safeProjectFile(root: string, name: string): Promise<strin
   return path;
 }
 export class PythonRuntimeProvider implements RuntimeProvider {
-  private readonly active = new Map<string, { task: vscode.Task; started: number; lesson: string }>();
-  constructor(private readonly log: vscode.OutputChannel, private readonly onRunEnd?: (message: string, lessonId: string, exitCode: number | undefined) => void) {}
+  private readonly active = new Map<string, { task: vscode.Task; started: number; lesson: string; runId?: string; cancelled?: boolean }>();
+  constructor(private readonly log: vscode.OutputChannel, private readonly onRunEnd?: (message: string, lessonId: string, exitCode: number | undefined, runId?: string, cancelled?: boolean) => void) {}
   async discover(selected?: string): Promise<Probe[]> {
     const candidates: { exe: string; prefix: string[] }[] = selected ? [{ exe: selected, prefix: [] }] : process.platform === 'win32' ? ['3.12', '3.13', '3.14', '3.15'].map(version => ({ exe: 'py', prefix: [`-${version}`] })).concat([{ exe: 'python', prefix: [] }]) : ['python3.12', 'python3.13', 'python3.14', 'python3.15', 'python3'].map(exe => ({ exe, prefix: [] }));
     const found = await Promise.all(candidates.map(async c => { try { return await probe(c.exe, c.prefix); } catch { return undefined; } }));
@@ -126,7 +126,7 @@ export class PythonRuntimeProvider implements RuntimeProvider {
       } else this.log.appendLine('Requirements unchanged; installation skipped.');
     }
   }
-  async run(root: string, course: Course, lesson: Lesson, env?: Record<string, string | null>): Promise<void> {
+  async run(root: string, course: Course, lesson: Lesson, env?: Record<string, string | null>, runId?: string): Promise<void> {
     const vscode = await import('vscode');
     if (!lesson.run || !course.runtime) throw new Error('This lesson has no reviewed run entry point.');
     if (this.active.has(root)) throw new Error('A Viveka task is already running in this project.');
@@ -135,19 +135,23 @@ export class PythonRuntimeProvider implements RuntimeProvider {
     if (!p.compatible) throw new Error('Prepare a Python 3.12 or newer environment first.');
     const task = new vscode.Task({ type: 'viveka', lesson: lesson.id }, vscode.TaskScope.Workspace, `Run ${lesson.title}`, 'Viveka Labs', new vscode.ProcessExecution(venvPython(root), ['-m', lesson.run.module, ...lesson.run.args], { cwd: root, env: { ...env, PYTHONNOUSERSITE: '1' } }));
     task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: false };
-    const started = Date.now(); this.active.set(root, { task, started, lesson: lesson.id });
+    const started = Date.now(); this.active.set(root, { task, started, lesson: lesson.id, runId });
     this.log.appendLine(`Running ${lesson.run.module} in ${root}`);
     const listener = vscode.tasks.onDidEndTaskProcess(event => {
       if (event.execution.task !== task) return;
+      const activeEntry = this.active.get(root);
+      const cancelled = activeEntry?.cancelled === true;
+      const runId = activeEntry?.runId;
       listener.dispose(); this.active.delete(root);
       this.log.appendLine(`${lesson.title}: ${event.exitCode === undefined ? 'cancelled or unknown exit' : `exit ${event.exitCode}`} after ${((Date.now() - started) / 1000).toFixed(1)}s`);
-      this.onRunEnd?.(event.exitCode === 0 ? '$(check) Viveka: run exited 0' : `$(warning) Viveka: ${event.exitCode === undefined ? 'run stopped' : `exit ${event.exitCode}`}`,lesson.id,event.exitCode);
+      this.onRunEnd?.(event.exitCode === 0 && !cancelled ? '$(check) Viveka: run exited 0' : `$(warning) Viveka: ${cancelled ? 'run stopped' : event.exitCode === undefined ? 'run stopped' : `exit ${event.exitCode}`}`,lesson.id,event.exitCode,runId,cancelled);
     });
     try { await vscode.tasks.executeTask(task); } catch (error) { listener.dispose(); this.active.delete(root); throw error; }
   }
   async stop(root: string): Promise<void> {
     const vscode = await import('vscode');
     const active = this.active.get(root); if (!active) throw new Error('No Viveka lesson is running.');
+    const activeEntry = this.active.get(root); if (activeEntry) activeEntry.cancelled = true;
     const executions = vscode.tasks.taskExecutions.filter(e => e.task === active.task);
     for (const execution of executions) execution.terminate();
     this.log.appendLine(`Stop requested for ${active.lesson}; verify child processes have exited.`);

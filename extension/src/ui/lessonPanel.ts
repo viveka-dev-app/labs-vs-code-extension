@@ -27,14 +27,123 @@ export function renderLessonHtml(course: Course, lesson: Lesson, body: string, s
   :root{--panel:var(--vscode-sideBar-background,#181818);--surface:var(--vscode-editorWidget-background,#222222);--section:var(--vscode-sideBarSectionHeader-background,#252526);--border:var(--vscode-widget-border,#383838);--fg:var(--vscode-sideBar-foreground,#ccc);--heading:var(--vscode-foreground,#ddd);--muted:var(--vscode-descriptionForeground,#aaa);--button:var(--vscode-button-background,#0078d4);--button-fg:var(--vscode-button-foreground,#fff);--focus:var(--vscode-focusBorder,#60a5fa)}
   *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font:var(--vscode-font-size,13px)/1.45 var(--vscode-font-family);color:var(--fg);background:var(--panel)}.shell{height:100%;display:flex;flex-direction:column;min-width:0;min-height:0}.lesson-header{flex:none;padding:14px 12px 12px;border-bottom:1px solid var(--border);background:var(--panel)}.eyebrow{font-size:10px;font-weight:600;letter-spacing:.65px;text-transform:uppercase;color:var(--muted)}h1{font-size:16px;line-height:1.3;margin:6px 0 8px;font-weight:600;color:var(--heading);overflow-wrap:anywhere}h2{font-size:13px;margin:14px 0 5px;color:var(--heading)}p{margin:5px 0 10px}.muted{color:var(--muted);font-size:11px}.scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere}.section-head{width:100%;min-height:34px;padding:7px 10px;display:flex;align-items:center;gap:8px;text-align:left;background:var(--section);border:0;border-top:1px solid var(--border);color:var(--heading);font-weight:600;font-size:12px}.grow{flex:1;min-width:0}.section-body{padding:12px;min-width:0}.section-body[hidden]{display:none}.section-body section:first-child h2{margin-top:0}.section-body ul,.section-body ol{padding-left:20px;margin:4px 0 10px}.section-body li{margin:3px 0}.content{overflow-wrap:anywhere}.content pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;background:var(--vscode-textCodeBlock-background,var(--surface));border-radius:4px}.content code{font-family:var(--vscode-editor-font-family,monospace);overflow-wrap:anywhere}.content table{width:100%;border-collapse:collapse;display:block;overflow-wrap:anywhere}.content tr{display:block;border-bottom:1px solid var(--border);padding:4px 0}.content td,.content th{display:block;text-align:left}.content img,video{max-width:100%;height:auto}video{width:100%;aspect-ratio:16/9;background:#222b35}.content a{color:var(--vscode-textLink-foreground)}button{font:inherit;cursor:pointer}button:disabled{opacity:.55;cursor:default}button:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}.actions{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}.actions button,.secondary{min-height:28px;border-radius:3px;padding:5px 9px;font-size:12px}.actions button{color:var(--button-fg);background:var(--button);border:1px solid transparent}.actions button.secondary,.secondary{color:var(--vscode-button-secondaryForeground,var(--fg));background:var(--vscode-button-secondaryBackground,var(--surface));border:1px solid var(--border)}.card{border:1px solid var(--border);padding:10px;margin:12px 0;border-radius:5px;background:var(--surface)}.video-preview{aspect-ratio:16/9;background:#222b35;color:#dceaf6;border:1px solid #3a4148;border-radius:5px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;text-align:center;padding:10px;margin-bottom:10px}.video-preview span{font-size:30px}.flow-empty{text-align:center;padding:25px 8px;color:var(--muted)}.footer{flex:none;padding:5px 12px;border-top:1px solid var(--border);font-size:10px;color:var(--muted)}@media(max-width:319px){.lesson-header{padding:12px 9px}.section-body{padding:9px}.section-head{padding:7px 9px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
   .video-preview iframe{width:100%;height:100%;border:0}.video-preview:has(iframe){padding:0}.video-preview:has(iframe)>:not(iframe){display:none}
-  </style></head><body><div class="shell"><header class="lesson-header"><div class="eyebrow">${escape(course.title)}</div><h1>${escape(lesson.title)}</h1><div class="muted">${lesson.durationMinutes?`${lesson.durationMinutes} min Â· `:''}${escape(current?.status??'Not started')} Â· ${state.progress?completionPercentage(course,state.progress):0}% complete</div>${lesson.run?`<div class="actions">${button('runLesson','Run lesson',!canRun)}</div>`:''}</header><main class="scroll">
+  
+.flow-root{display:flex;flex-direction:column;gap:8px}
+.tabs{display:flex;gap:6px;margin:8px 0}
+.tab{min-height:24px;padding:4px 8px;border:1px solid var(--border);background:var(--surface);color:var(--fg);border-radius:3px;cursor:pointer}
+.tab.active{background:var(--button);color:var(--button-fg);border-color:transparent}
+.tab-panel{min-width:0}
+.map-wrap{position:relative;min-height:120px;margin:8px 0}
+.flow-map{display:flex;flex-direction:column;gap:12px;align-items:center;min-width:0}
+.rank{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.node{min-width:90px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);text-align:center}
+.node-title{font-size:12px;font-weight:600;color:var(--heading)}
+.node-sub{font-size:10px;color:var(--muted)}
+.node.pending{opacity:.6}
+.node.active{border-color:#60a5fa;box-shadow:0 0 0 1px #60a5fa}
+.node.failed{border-color:#ef6868}
+.node.visited{border-color:#55b58b}
+.flow-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.legend{font-size:10px;color:var(--muted);margin:6px 0}
+.current-interaction{font-size:12px;padding:6px 8px;background:var(--surface);border:1px solid var(--border);border-radius:4px;margin:6px 0}
+.replay-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.replay-controls button{min-height:24px;padding:4px 8px;font-size:12px}
+.inspector{font-size:11px;padding:8px;border:1px solid var(--border);border-radius:4px;background:var(--surface);margin:6px 0}
+.error-card{padding:8px;border:1px solid #713939;background:#2b2020;border-radius:4px;margin:6px 0}
+
+.flow-root{display:flex;flex-direction:column;gap:8px}
+.tabs{display:flex;gap:6px;margin:8px 0}
+.tab{min-height:24px;padding:4px 8px;border:1px solid var(--border);background:var(--surface);color:var(--fg);border-radius:3px;cursor:pointer}
+.tab.active{background:var(--button);color:var(--button-fg);border-color:transparent}
+.tab-panel{min-width:0}
+.map-wrap{position:relative;min-height:120px;margin:8px 0}
+.flow-map{display:flex;flex-direction:column;gap:12px;align-items:center;min-width:0}
+.rank{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.node{min-width:90px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);text-align:center}
+.node-title{font-size:12px;font-weight:600;color:var(--heading)}
+.node-sub{font-size:10px;color:var(--muted)}
+.node.pending{opacity:.6}
+.node.active{border-color:#60a5fa;box-shadow:0 0 0 1px #60a5fa}
+.node.failed{border-color:#ef6868}
+.node.visited{border-color:#55b58b}
+.flow-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.legend{font-size:10px;color:var(--muted);margin:6px 0}
+.current-interaction{font-size:12px;padding:6px 8px;background:var(--surface);border:1px solid var(--border);border-radius:4px;margin:6px 0}
+.replay-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.replay-controls button{min-height:24px;padding:4px 8px;font-size:12px}
+.inspector{font-size:11px;padding:8px;border:1px solid var(--border);border-radius:4px;background:var(--surface);margin:6px 0}
+.error-card{padding:8px;border:1px solid #713939;background:#2b2020;border-radius:4px;margin:6px 0}
+</style></head><body><div class="shell"><header class="lesson-header"><div class="eyebrow">${escape(course.title)}</div><h1>${escape(lesson.title)}</h1><div class="muted">${lesson.durationMinutes?`${lesson.durationMinutes} min Â· `:''}${escape(current?.status??'Not started')} Â· ${state.progress?completionPercentage(course,state.progress):0}% complete</div>${lesson.run?`<div class="actions">${button('runLesson','Run lesson',!canRun)}</div>`:''}</header><main class="scroll">
   ${!state.projectReady?`<div class="card"><strong>Start a local project</strong><p>Open an existing ${escape(course.version)} project or create a new one to run this lesson.</p><div class="actions">${button('createProject','Create project',!state.trusted)}${button('openProject','Open project',false,true)}</div></div>`:''}
   ${state.projectReady&&!state.trusted?'<div class="card">Trust this workspace to prepare an environment or run code.</div>':''}
   ${video?accordion('video','Video Tutorial',video,lesson.video?.durationSeconds?`${Math.floor(lesson.video.durationSeconds/60)}:${String(lesson.video.durationSeconds%60).padStart(2,'0')}`:''):''}
   ${lesson.content?accordion('guide','Guide',guide):''}
-  ${lesson.execution?.enabled?accordion('flow','Execution Flow','<div class="flow-empty">Ready. Run the lesson to capture an execution trace.</div>','Ready'):''}
+  ${lesson.execution?.enabled?accordion('flow','Execution Flow','<div id="flow-root" class="flow-root"><div class="run-header" id="run-header">Ready. Run the lesson to capture an execution trace.</div><div class="tabs"><button type="button" class="tab active" data-tab="flow">Flow</button><button type="button" class="tab" data-tab="summary">Summary</button><button type="button" class="tab" data-tab="usage" id="usage-tab" hidden>Usage</button></div><div class="tab-panel" id="tab-flow"><div class="map-wrap"><div id="flow-map" class="flow-map"></div><svg id="flow-svg" class="flow-svg"></svg></div><div class="legend" id="legend">Pending grey · Visited green · Active blue · Failed red</div><div class="current-interaction" id="current-interaction"></div><div class="replay-controls"><button type="button" id="prev-step">Prev</button><button type="button" id="next-step">Next</button><button type="button" id="restart-step">Restart</button><button type="button" id="follow-live">Follow live</button><span id="step-counter"></span></div><div class="inspector" id="inspector"></div><div class="error-card" id="error-card" hidden></div></div><div class="tab-panel" id="tab-summary" hidden>Summary (LG4)</div><div class="tab-panel" id="tab-usage" hidden>Usage (LG5)</div></div>','Ready'):''}
   <div class="section-body"><div class="card" aria-label="Lesson actions"><strong>Learn by building</strong><p class="muted">${current?`${current.attempts} runs Â· last run: ${escape(current.lastRun??'none')}`:'Open a project to track runs and checks.'}</p><div class="actions">${button('openSource','Open source',!state.projectReady)}${button('stopRun','Stop run',!state.projectReady,true)}${button('runChecks','Run checks',!state.projectReady||!state.trusted||!checks.length)}${button('assessLesson','Assess',!state.projectReady||!state.trusted)}${button('markComplete','Mark complete',!state.projectReady||!state.trusted||!current||!canComplete(lesson,current))}</div><div class="actions">${button('revealHint','Reveal next hint',state.revealedHints>=lesson.hints.length,true)}${button('viewReference','View reference',!lesson.reference,true)}${button('openArtifacts','Open artifacts',!state.projectReady,true)}${button('resetLesson','Reset with backup',!state.projectReady||!state.trusted,true)}</div></div><section><h2>Assessment</h2><ul>${results||'<li>No assessment declared.</li>'}</ul><p class="muted">A successful run does not complete an assessment. Manual checks are learner declarations, not accredited grades.</p></section><nav class="actions" aria-label="Lesson navigation">${button('previousLesson',prev?'Previous lesson':'First lesson',!prev,true)}${button('nextLesson',next?'Next lesson':'Final lesson',!next)}</nav></div>
-  </main><footer class="footer">Viveka Labs</footer></div><script nonce="${nonce}">const api=acquireVsCodeApi(),scroll=document.querySelector('.scroll'),saved=api.getState();if(saved?.lessonId===${JSON.stringify(lesson.id)})scroll.scrollTop=saved.scrollTop||0;scroll.addEventListener('scroll',()=>api.setState({lessonId:${JSON.stringify(lesson.id)},scrollTop:scroll.scrollTop}));document.addEventListener('click',event=>{const target=event.target;if(!(target instanceof Element))return;const section=target.closest('button[data-section]');if(section){const open=section.getAttribute('aria-expanded')!=='true';section.setAttribute('aria-expanded',String(open));section.firstElementChild.textContent=open?'âŒ„':'â€º';section.nextElementSibling.hidden=!open;if(!open){section.nextElementSibling.querySelector('video')?.pause();section.nextElementSibling.querySelector('iframe')?.remove()}api.postMessage({type:'section',section:section.dataset.section,open,lessonId:${JSON.stringify(lesson.id)}});return}const button=target.closest('button[data-action]');if(button&&!button.disabled){api.postMessage({type:'action',action:button.dataset.action,lessonId:${JSON.stringify(lesson.id)}});return}const embed=target.closest('button[data-embed]');if(embed){const src=embed.dataset.embed;if(src===${JSON.stringify(embedUri||"")}){const frame=document.createElement('iframe');frame.title='Video tutorial';frame.src=src;frame.allow='encrypted-media; picture-in-picture';frame.allowFullscreen=true;frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');embed.closest('[data-player]').append(frame)}return}const video=target.closest('button[data-video]');if(video){api.postMessage({type:'video',url:video.dataset.video,lessonId:${JSON.stringify(lesson.id)}});return}const link=target.closest('a[href]');if(link){event.preventDefault();api.postMessage({type:'link',url:link.getAttribute('href'),lessonId:${JSON.stringify(lesson.id)}})}});</script></body></html>`;
+  </main><footer class="footer">Viveka Labs</footer></div><script nonce="${nonce}">const api=acquireVsCodeApi(),scroll=document.querySelector('.scroll'),saved=api.getState();if(saved?.lessonId===${JSON.stringify(lesson.id)})scroll.scrollTop=saved.scrollTop||0;scroll.addEventListener('scroll',()=>api.setState({lessonId:${JSON.stringify(lesson.id)},scrollTop:scroll.scrollTop}));document.addEventListener('click',event=>{const target=event.target;if(!(target instanceof Element))return;const section=target.closest('button[data-section]');if(section){const open=section.getAttribute('aria-expanded')!=='true';section.setAttribute('aria-expanded',String(open));section.firstElementChild.textContent=open?'âŒ„':'â€º';section.nextElementSibling.hidden=!open;if(!open){section.nextElementSibling.querySelector('video')?.pause();section.nextElementSibling.querySelector('iframe')?.remove()}api.postMessage({type:'section',section:section.dataset.section,open,lessonId:${JSON.stringify(lesson.id)}});return}const button=target.closest('button[data-action]');if(button&&!button.disabled){api.postMessage({type:'action',action:button.dataset.action,lessonId:${JSON.stringify(lesson.id)}});return}const embed=target.closest('button[data-embed]');if(embed){const src=embed.dataset.embed;if(src===${JSON.stringify(embedUri||"")}){const frame=document.createElement('iframe');frame.title='Video tutorial';frame.src=src;frame.allow='encrypted-media; picture-in-picture';frame.allowFullscreen=true;frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');embed.closest('[data-player]').append(frame)}return}const video=target.closest('button[data-video]');if(video){api.postMessage({type:'video',url:video.dataset.video,lessonId:${JSON.stringify(lesson.id)}});return}const link=target.closest('a[href]');if(link){event.preventDefault();api.postMessage({type:'link',url:link.getAttribute('href'),lessonId:${JSON.stringify(lesson.id)}})}});
+let traceState={run:null,events:[],revision:0,cursor:-1,followLive:true,selectedInvocation:null};
+function interactions(){return (traceState.events||[]).filter(e=>e.type==='interaction');}
+function components(){const r=traceState.run;const comps=r&&r.topology&&r.topology.components?r.topology.components:[];const seen=new Set();const out=[];for(const c of comps){if(!seen.has(c.id)){seen.add(c.id);out.push(c);}}for(const e of (traceState.events||[])){if(e.type==='component.discovered'&&e.component&&!seen.has(e.component.id)){seen.add(e.component.id);out.push(e.component);}}return out;}
+function channels(){const r=traceState.run;const chs=r&&r.topology&&r.topology.channels?r.topology.channels:[];const seen=new Set();const out=[];for(const c of chs){if(!seen.has(c.id)){seen.add(c.id);out.push(c);}}for(const e of (traceState.events||[])){if(e.type==='channel.discovered'&&e.channel&&!seen.has(e.channel.id)){seen.add(e.channel.id);out.push(e.channel);}}return out;}
+function rankOf(kind){if(kind==='user')return 0;if(kind==='agent'||kind==='orchestrator')return 1;return 2;}
+function channelState(ch){const ints=interactions();const prefix=ints.slice(0,traceState.cursor+1).filter(i=>i.channelId===ch.id);if(prefix.length===0)return 'pending';const cur=ints[traceState.cursor];const active=cur&&cur.channelId===ch.id;if(active)return 'active';if(prefix.some(i=>i.outcome==='error')){return prefix.some(i=>i.outcome==='ok')?'recovered':'failed';}return 'visited';}
+function renderTrace(){
+  const root=document.getElementById('flow-root'); if(!root) return;
+  const header=document.getElementById('run-header');
+  if(header){header.textContent=traceState.run? (traceState.run.status+' · '+interactions().length+' interactions'):'Ready. Run the lesson to capture an execution trace.';}
+  const map=document.getElementById('flow-map'); const svg=document.getElementById('flow-svg');
+  if(map){map.innerHTML='';const groups=[[],[],[]];for(const c of components()){groups[rankOf(c.kind)].push(c);}for(const g of groups){if(g.length===0)continue;const row=document.createElement('div');row.className='rank';for(const c of g){const calls=(traceState.events||[]).filter(e=>e.type==='invocation.started'&&e.targetId===c.id&&interactions().slice(0,traceState.cursor+1).length>=0).length;const node=document.createElement('div');node.className='node';node.dataset.component=c.id;node.innerHTML='<div class="node-title">'+escapeHtml(c.label)+'</div><div class="node-sub">'+calls+' calls</div>';row.appendChild(node);}map.appendChild(row);}}
+  // draw svg after layout
+  if(svg&&map){requestAnimationFrame(()=>drawEdges(map,svg));}
+  const ci=document.getElementById('current-interaction');
+  const ints=interactions();const cur=traceState.cursor>=0&&traceState.cursor<ints.length?ints[traceState.cursor]:null;
+  if(ci){ci.textContent=cur?(cur.sourceId+' → '+cur.targetId+' · '+cur.label):'No current interaction';}
+  const sc=document.getElementById('step-counter');
+  if(sc){sc.textContent=(traceState.cursor+2>ints.length?ints.length:traceState.cursor+1)+' / '+ints.length;}
+  const err=document.getElementById('error-card');
+  if(err){const errors=(traceState.events||[]).filter(e=>e.type==='invocation.ended'&&e.error);if(errors.length){err.hidden=false;err.textContent='Errors: '+errors.length;}else{err.hidden=true;err.textContent='';}}
+  const insp=document.getElementById('inspector');
+  if(insp){insp.textContent=traceState.selectedInvocation?('Selected: '+traceState.selectedInvocation):'Select an invocation to inspect.';}
+}
+function drawEdges(map,svg){
+  const rect=map.getBoundingClientRect();
+  svg.setAttribute('width',rect.width);svg.setAttribute('height',rect.height);
+  svg.innerHTML='<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#888"/></marker></defs>';
+  for(const ch of channels()){
+    const sNode=map.querySelector('[data-component="'+ch.sourceId+'"]');const tNode=map.querySelector('[data-component="'+ch.targetId+'"]');
+    if(!sNode||!tNode)continue;
+    const sr=sNode.getBoundingClientRect();const tr=tNode.getBoundingClientRect();
+    const x1=sr.left-rect.left+sr.width/2;const y1=sr.top-rect.top+sr.height/2;
+    const x2=tr.left-rect.left+tr.width/2;const y2=tr.top-rect.top+tr.height/2;
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',x1);line.setAttribute('y1',y1);line.setAttribute('x2',x2);line.setAttribute('y2',y2);
+    line.setAttribute('stroke', colorForState(channelState(ch)));
+    line.setAttribute('stroke-width','2');
+    if(ch.kind==='return')line.setAttribute('stroke-dasharray','6 4');
+    line.setAttribute('marker-end','url(#arrow)');
+    svg.appendChild(line);
+  }
+}
+function colorForState(st){if(st==='active')return '#60a5fa';if(st==='visited'||st==='recovered')return '#55b58b';if(st==='failed')return '#ef6868';return '#555555';}
+function escapeHtml(v){return String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+window.addEventListener('message',event=>{
+  const msg=event.data;if(!msg||typeof msg!=='object')return;
+  if(msg.type==='snapshot'){traceState.run=msg.run||null;traceState.events=msg.events||[];traceState.revision=msg.revision||0;if(traceState.followLive){const ints=interactions();traceState.cursor=ints.length?ints.length-1:-1;}renderTrace();}
+  if(msg.type==='trace.batch'){if(msg.baseRevision!==undefined&&msg.baseRevision!==traceState.revision){api.postMessage({type:'resync',lastRevision:traceState.revision,lessonId:msg.lessonId});return;}traceState.events=traceState.events.concat(msg.events||[]);traceState.revision=msg.revision||traceState.revision;if(traceState.followLive){const ints=interactions();traceState.cursor=ints.length?ints.length-1:-1;}renderTrace();}
+});
+// controls
+document.addEventListener('click',e=>{
+  const t=e.target;if(!(t instanceof Element))return;
+  const tab=t.closest('button[data-tab]');if(tab){document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));tab.classList.add('active');document.querySelectorAll('.tab-panel').forEach(p=>p.hidden=true);const panel=document.getElementById('tab-'+tab.dataset.tab);if(panel)panel.hidden=false;return;}
+  if(t.id==='prev-step'){traceState.followLive=false;traceState.cursor=Math.max(-1,traceState.cursor-1);renderTrace();return;}
+  if(t.id==='next-step'){traceState.followLive=false;const ints=interactions();traceState.cursor=Math.min(ints.length-1,traceState.cursor+1);renderTrace();return;}
+  if(t.id==='restart-step'){traceState.followLive=false;traceState.cursor=-1;renderTrace();return;}
+  if(t.id==='follow-live'){traceState.followLive=true;const ints=interactions();traceState.cursor=ints.length?ints.length-1:-1;renderTrace();return;}
+},true);
+api.postMessage({type:'ready'});
+// initial
+renderTrace();
+</script></body></html>`;
 }
 
 export class LessonPanel implements vscode.WebviewViewProvider {
@@ -42,6 +151,7 @@ export class LessonPanel implements vscode.WebviewViewProvider {
   private view?: vscode.WebviewView;
   private current?: {course: Course; lesson: Lesson; body: string; state: LessonViewState};
   private expanded = new Set<string>(['guide']);
+  public onTraceAction?: (message: Record<string, unknown>) => void;
   constructor(private readonly onAction: (action: string, lessonId: string) => Promise<void>, private readonly onVideo: (url: string, lessonId: string) => Promise<void>, private readonly assetRoot?: string) {}
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view=view;
@@ -55,6 +165,7 @@ export class LessonPanel implements vscode.WebviewViewProvider {
       if(m.type==='action'&&typeof m.action==='string'&&lessonActions.has(m.action))void this.onAction(m.action,lessonId).catch(error=>void vscode.window.showErrorMessage(String(error)));
       if(m.type==='video'&&typeof m.url==='string')void this.onVideo(m.url,lessonId).catch(error=>void vscode.window.showErrorMessage(String(error)));
       if(m.type==='link'&&typeof m.url==='string')void this.onVideo(m.url,lessonId).catch(error=>void vscode.window.showErrorMessage(String(error)));
+      if(['ready','resync','selectRun','inspect','openSource'].includes(String(m.type))) this.onTraceAction?.(m as Record<string,unknown>);
     });
     this.render();
   }
@@ -77,5 +188,6 @@ export class LessonPanel implements vscode.WebviewViewProvider {
   }
   async showContentError(course: Course, lesson: Lesson, error: string): Promise<void> { await this.show(course,lesson,'',{projectReady:false,trusted:vscode.workspace.isTrusted,provider:'',revealedHints:0,contentError:error}); }
   runAccepted(lessonId: string): void { if(this.current?.lesson.id===lessonId&&this.current.lesson.execution?.enabled){this.expanded=new Set(['flow']);this.render();} }
+  postTraceMessage(message: unknown): void { if (this.view) void this.view.webview.postMessage(message); }
   get currentLessonId(): string|undefined{return this.current?.lesson.id;}
 }

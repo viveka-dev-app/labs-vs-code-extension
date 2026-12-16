@@ -11,6 +11,9 @@ import { LocalProgressRepository, lessonProgress, completionPercentage, canCompl
 import { BasicAssessmentProvider } from './assessment/assessment';
 import { runPytest } from './assessment/pytest';
 import { safeProjectFile } from './runtime/python';
+import { TraceStore } from './trace/store';
+import { TraceFileTailer } from './trace/tailer';
+import { randomUUID } from 'node:crypto';
 import { LessonPanel } from './ui/lessonPanel';
 import { SetupPanel } from './ui/setupTree';
 
@@ -26,6 +29,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const course = courses[0];
   const progressRepo = new LocalProgressRepository(context.globalState);
   const assessments = new BasicAssessmentProvider();
+  const traceStore = new TraceStore();
+  const activeTailers = new Map<string, TraceFileTailer>();
   let environmentState='Not checked';
   let connectionState='Not tested';
   const panel = new LessonPanel(async (action, lessonId) => {
@@ -38,6 +43,26 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (lesson?.videoUrl === url || ((lesson?.video?.kind === 'external' || lesson?.video?.kind === 'approvedEmbed') && lesson.video.uri === url)) await vscode.env.openExternal(vscode.Uri.parse(url));
   }, join(context.extensionPath, 'resources', 'courses', 'agentic-ai'));
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(LessonPanel.viewId,panel));
+  panel.onTraceAction = (message) => {
+    const m = message as Record<string, unknown>;
+    const lesson = typeof m.lessonId === 'string' ? m.lessonId : panel.currentLessonId;
+    const runs = lesson ? traceStore.listRuns(lesson) : [];
+    const requestedRun = typeof m.runId === 'string' ? m.runId : undefined;
+    const runId = requestedRun && runs.includes(requestedRun) ? requestedRun : runs[0];
+    if (m.type === 'ready' || m.type === 'resync') {
+      if (runId) { const snap = traceStore.snapshot(runId); if (snap) panel.postTraceMessage({ type: 'snapshot', lessonId: lesson, run: snap.run, events: snap.events, revision: snap.revision }); }
+      return;
+    }
+    if (m.type === 'selectRun' && typeof m.runId === 'string') {
+      if (traceStore.selectRun(m.runId)) { const snap = traceStore.snapshot(m.runId); if (snap) panel.postTraceMessage({ type: 'snapshot', lessonId: lesson, run: snap.run, events: snap.events, revision: snap.revision }); }
+      return;
+    }
+    if (m.type === 'inspect') {
+      const snap = runId ? traceStore.snapshot(runId) : undefined;
+      const found = snap?.events.find(e => e.event.eventId === m.eventId || (typeof m.invocationId === 'string' && e.event.invocationId === m.invocationId));
+      panel.postTraceMessage({ type: 'inspectResult', requestId: m.requestId, details: found ? found.event : null });
+    }
+  };
   context.subscriptions.push(vscode.commands.registerCommand('viveka.openLabGuide', async () => vscode.commands.executeCommand(`${LessonPanel.viewId}.focus`)));
   const coursesPanel = new CoursesPanel(courses, context.workspaceState, () => panel.currentLessonId,
     async lessonId => { await vscode.commands.executeCommand('viveka.openLesson', lessonId); },
@@ -71,7 +96,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   }
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 10);
   status.text = '$(circle-outline) Viveka: environment unchecked'; status.command = 'viveka.diagnostics'; status.show(); context.subscriptions.push(status);
-  const runtime = new PythonRuntimeProvider(log, (message, lessonId, exitCode) => { status.text = message; void (async()=>{try{const record=await progress();const lesson=course.lessons.find(l=>l.id===lessonId);if(!lesson)return;const p=lessonProgress(record,lesson);p.lastRun=exitCode===0?'succeeded':exitCode===undefined?'cancelled':'failed';if(exitCode===0)p.lastSuccessfulExecution=new Date().toISOString();p.updatedAt=new Date().toISOString();record.lessons[lessonId]=p;await saveProgress(record);}catch{/* project may have closed */}})(); });
+  const runtime = new PythonRuntimeProvider(log, (message, lessonId, exitCode, runId, cancelled) => { status.text = message; void (async()=>{try{const record=await progress();const lesson=course.lessons.find(l=>l.id===lessonId);if(!lesson)return;const p=lessonProgress(record,lesson);p.lastRun=exitCode===0&&!cancelled?'succeeded':cancelled||exitCode===undefined?'cancelled':'failed';if(exitCode===0&&!cancelled)p.lastSuccessfulExecution=new Date().toISOString();p.updatedAt=new Date().toISOString();record.lessons[lessonId]=p;await saveProgress(record);}catch{/* project may have closed */}})(); if(runId){const tailer=activeTailers.get(runId);void tailer?.stop();activeTailers.delete(runId);const endedAt=Date.now();if(cancelled)traceStore.finalizeRun(runId,'cancelled',endedAt);else if(exitCode===0)traceStore.finalizeRun(runId,'succeeded',endedAt);else if(exitCode===undefined)traceStore.finalizeRun(runId,'interrupted',endedAt);else traceStore.finalizeRun(runId,'failed',endedAt);} });
   const llms: Record<'ollama'|'openrouter', LLMProvider> = { ollama: new OllamaProvider(), openrouter: new OpenRouterProvider() };
   const providerKey = 'viveka.llm.provider';
   const modelKey = (id: string): string => `viveka.llm.model.${id}`;
@@ -320,10 +345,26 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (lesson.run.requiresLlm && !key) throw new Error('Configure your personal OpenRouter key before this lesson.');
     const answer = await vscode.window.showWarningMessage(`Run editable ${lesson.run.module} in ${root} using the course .venv? ${lesson.run.requiresLlm ? `Provider: ${describe()}. ${llm?.id === 'openrouter' ? 'Prompts, context and tool results leave this machine; inference may be paid. ' : ''}Editable Python can access the injected key. Local traces may contain input and tool metadata.` : 'No LLM credentials will be injected.'}`, { modal: true }, 'Run');
     if (answer !== 'Run') return;
+    const runId = randomUUID();
+    const traceDir = join(root, '.viveka', 'traces');
+    await mkdir(traceDir, { recursive: true });
+    const tracePath = join(traceDir, `${runId}.jsonl`);
     const env = launchEnvironment(process.env, lesson.run.requiresLlm ? llm : undefined, model, key);
     if (lesson.run.requiresEmbedding && embedding) env.VIVEKA_EMBED_MODEL = embedding;
+    env.VIVEKA_RUN_ID = runId;
+    env.VIVEKA_TRACE_PATH = tracePath;
+    traceStore.startRun(runId, lesson.id, Date.now());
+    const tailer = new TraceFileTailer(traceStore, runId, tracePath, (w) => log.appendLine(`Trace warning: ${w}`), (r, event, revision) => {
+      const snap = traceStore.snapshot(r);
+      panel.postTraceMessage({ type: 'trace.batch', lessonId: lesson.id, baseRevision: revision - 1, revision, events: [event] });
+      void snap;
+    });
+    activeTailers.set(runId, tailer);
+    tailer.start();
+    const startSnap = traceStore.snapshot(runId);
+    if (startSnap) panel.postTraceMessage({ type: 'snapshot', lessonId: lesson.id, run: startSnap.run, events: startSnap.events, revision: startSnap.revision });
     const record=await progress(); const p=lessonProgress(record,lesson); p.status=p.status==='completed'?'completed':'inProgress'; p.attempts++; p.updatedAt=new Date().toISOString(); record.lessons[lesson.id]=p; record.lastLesson=lesson.id; await saveProgress(record);
-    await runtime.run(root, course, lesson, env); panel.runAccepted(lesson.id); lastLesson = lesson.id; status.text = `$(play) Viveka: running ${lesson.title}`;
+    await runtime.run(root, course, lesson, env, runId); panel.runAccepted(lesson.id); lastLesson = lesson.id; status.text = `$(play) Viveka: running ${lesson.title}`;
   })));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.runTreeLesson',(node: unknown)=>report(async()=>{const value=node as {kind?:unknown;lesson?:{id?:unknown}}|undefined;const id=value?.kind==='lesson'&&typeof value.lesson?.id==='string'?value.lesson.id:undefined;if(!id||!course.lessons.some(l=>l.id===id))throw new Error('Choose a course lesson.');await vscode.commands.executeCommand('viveka.openLesson',id);await vscode.commands.executeCommand('viveka.runLesson',id);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.stopRun', () => report(async () => runtime.stop(await projectRoot()))));

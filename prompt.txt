@@ -1,0 +1,25 @@
+Folder docs\viveka-lab-guide-design
+
+Read `Viveka_Labs_Lab_Guide_Requirements.md` completely and treat it as the implementation specification.
+
+Start with LG2. Audit the existing codebase, M0–M4 implementation, runtime instrumentation, trace contracts and Webview architecture.
+
+Reuse existing functionality wherever possible. Do not introduce unnecessary dependencies or architectural changes.
+
+Implement each milestone independently, satisfy its acceptance criteria and run regression tests before proceeding to the next milestone.
+
+Report implementation decisions, deviations, test results and unresolved issues.
+
+Keep the backend, CMS, LLM Gateway and standalone Agent Inspector outside the scope of this implementation.
+
+Read the requirements document and README inside the viveka-lab-guide-design directory.
+
+Treat the mockup images as the visual design baseline. Open preview.html to understand the interactive behaviour.
+
+Reuse tokens.css and ui.css wherever appropriate. Preserve the specified colours, typography, spacing, component styling and layout.
+
+Implement using the existing Webview architecture, HTML, CSS, TypeScript and lightweight SVG. Do not introduce React Flow or unnecessary UI dependencies.
+
+Replace all illustrative data with actual runtime data. Follow the requirements document for production behaviour.
+
+After each milestone, generate screenshots and compare them against the corresponding reference mockups. Report any deviations before proceeding.

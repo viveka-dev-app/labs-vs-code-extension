@@ -277,3 +277,23 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 **LG1 video validation follow-up — 16 December 2026:** The product owner reports validating LG1 except video. Added a reviewed external YouTube tutorial, “OpenAI Function Calling | LLM Tools Essentials,” to Lesson 05 Tool calling in `extension/resources/courses/agentic-ai/course.json`. The URL was checked through web search before adding it. The existing host-validated Open video action opens YouTube on click; external playback is intentionally outside the Webview, with no autoplay or iframe. Added a manifest test asserting the video metadata matches the allowlisted URL. Compile and lint passed; unit tests passed (28/28); extension-host integration passed on VS Code 1.151.0 (exit 0, outside restricted sandbox). Actual user click-through and playback remain to be checked by the product owner. The video is a third-party tutorial rather than Viveka-produced course content; replace it if a course-owned lesson video is published.
 
 **LG1 in-panel video follow-up — 16 December 2026:** At the product owner's request, Lesson 05 now declares an `approvedEmbed` video. The Video Tutorial section offers Play in panel, which creates a sandboxed 16:9 YouTube privacy-enhanced iframe only on explicit click. The iframe is removed on collapse or lesson rerender. The Webview CSP permits only the exact `www.youtube-nocookie.com` frame origin for this approved lesson; Open on YouTube remains a host-validated fallback. The manifest parser requires a valid 11-character YouTube video ID and HTTPS host for `approvedEmbed`. No new dependency or video service was added. Compile and lint passed, unit tests passed (28/28), and VS Code 1.151.0 extension-host integration passed (exit 0). Actual iframe playback in the product owner's VS Code installation is still a manual check; YouTube may disallow a particular video's embedding.
+
+## LG2 implementation — 16 December 2026
+
+**Selected milestone:** LG2 — Canonical trace store, runner/SDK adapters, lifecycle/errors, secure bridge.
+
+**Implemented:** Pure TypeScript trace contracts, normalizer, in-memory TraceStore, JSONL tailer; runner run IDs and lifecycle finalization; Python core/agent versioned event emission; unit tests.
+
+**Actual checks:** `npm run compile` passed; `npm run test:unit` passed (33/33); `npm run test:integration` passed (exit 0, VS Code 1.151.0).
+
+**Unresolved:** No Python interpreter available for real-runtime trace validation (AT-26/AT-27). Flow rendering remains for LG3.
+
+## LG3 implementation — 16 December 2026
+
+**Selected milestone:** LG3 — Communication map, visited paths, counters, replay, inspector, error card.
+
+**Implemented:** Lab Guide Execution Flow now renders a component communication map with SVG edges, channel state colours, replay controls, step counter, current interaction, inspector and error count. Host pushes trace snapshots/batches and handles resync. Unit/integration tests pass.
+
+**Actual checks:** compile, lint, unit (33/33), integration (exit 0).
+
+**Unresolved:** Real trace visual validation blocked by no Python; advanced grouping, summary views remain LG4; usage LG5.
