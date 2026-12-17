@@ -470,3 +470,95 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 **Implemented:** The host now sends normalized events rather than `StoredEvent` wrappers in every snapshot; live batches already used normalized events, so final snapshots no longer erase the map/call counts. New runs write a versioned start event to `.viveka/traces/<lessonId>/<runId>.jsonl`, append actual runner completion, and retain the existing validated/redacted live tailing path. Opening a lesson reloads up to ten of its latest run files into the canonical host store and restores the selected diagram, summary, and usage without a new run. A small run selector permits switching among saved runs. The legacy `artifacts/trace.jsonl` remains untouched because its unversioned rows lack reliable run/lesson correlation and cannot safely reconstruct directed flow. Existing flat `.viveka/traces/<runId>.jsonl` files from before this change likewise lack durable lesson identity and are not auto-assigned to a lesson.
 
 **Actual results:** Compile, lint and unit tests passed (42/42). Tests cover two lesson-scoped run files surviving a fresh store, status and event restoration, and rejection of a file claiming another lesson. Extension-host visual testing remains blocked by the previously recorded Electron ACL denial; no security setting was changed. Manual verification: run Lesson 03 once with this build, wait for completion, reopen it and restart the Extension Development Host; verify call count, diagram, usage and run selector. Previously produced unassigned flat files require a new run to enter the lesson-scoped history. Local files are retained; only the newest ten per lesson are loaded into memory, so disk retention is not yet bounded.
+
+## Lab Guide visual alignment — 17 December 2026
+
+**Selected scope:** Align the existing Execution Flow, Summary, Usage, error, and capstone simulator screens with mockups 03–10, using the existing run and trace data.
+
+**Changed files:** `extension/src/ui/lessonPanel.ts`, `docs/development-status.md`.
+
+**Implemented:** Flow nodes are interactive and show call totals; arrows now use execution-state-colored arrowheads. The current interaction card, chronological and grouped summary rows, usage totals, captured error card, and capstone simulator results use compact mockup-inspired layouts. Summary rows show component labels and jump to the selected Flow step. Captured error text is escaped before insertion. No fixture trace or synthetic pricing was added to production.
+
+**Actual results:** `npm.cmd run compile`, `npm.cmd run lint`, and `npm.cmd run test:unit` passed (42/42). The Extension Development Host was not visually inspected in this session; earlier status records its Electron ACL launch blocker. Manual review at 240, 360, and 420 px remains needed.
+
+**Unresolved:** The current trace topology and lesson data do not yet expose the full mockup request/return graph or branch hierarchy. Replay currently ends at the last interaction without a separate final cursor state. Grouped summary uses the available parent invocation or source ID, and simulator still uses the existing user-entered rate workflow. These require the remaining LG3–LG6 interaction and data work; the visual alignment here does not establish their acceptance gates. Next: complete LG3 graph/replay projection, then LG4 grouped summary and LG5/LG6 usage and simulator behavior.
+
+## Synthetic Lab Guide design previews — 17 December 2026
+
+**Selected scope:** Let the product owner review mockup-inspired Flow, Summary, Usage, error, multi-agent, and capstone states before changing live trace collection.
+
+**Changed files:** `extension/src/ui/previewTraces.ts`, `extension/src/ui/lessonPanel.ts`, `extension/src/test/unit/previewTraces.test.ts`, `docs/development-status.md`.
+
+**Implemented:** Added five bundled synthetic scenarios with directed channels and observed interaction rows. The Execution Flow section has a Design preview selector and an explicit synthetic-data banner. Preview selection stays in the webview only; it does not enter the canonical trace store, local run files, provider usage, progress, or assessment. Selecting Actual lesson runs restores the latest real snapshot. The capstone scenario shows the simulator for review even when opened from a regular instrumented lesson.
+
+**Actual results:** Compile and lint passed; unit tests passed (44/44), including fixture topology checks and error/return assertions. Extension Development Host visual verification remains pending because this session did not launch it. The previews are design fixtures, not evidence that the runner captures these events. Next: product-owner visual review, then instrument real request/return, branch, error, and usage data.
+
+## Flow replay preview correction — 17 December 2026
+
+**Scope:** Product-owner screenshot showed the synthetic replay at 0/6 with grey paths, a sparse graph, and controls unlike mockup 03.
+
+**Changed files:** `extension/src/ui/previewTraces.ts`, `extension/src/ui/lessonPanel.ts`, `docs/development-status.md`.
+
+**Implemented:** Replay fixture now contains all eight reference interactions and opens at interaction 6 with replay pinned, so the current model request is active while earlier channels remain visited. Preview Flow uses compact equal-width tabs, a replay heading and counter, component-specific labels, a scrubber, stronger active-node styling, and orthogonal request/return paths. Its run header uses a mockup-style run number and duration. Actual lesson traces remain separate from these synthetic states.
+
+**Actual results:** Compile, lint, and unit tests passed (44/44). Live Extension Development Host visual comparison has not been run; the screenshot supplied by the product owner was the observed baseline. Next: reopen Flow replay at the same sidebar width and compare the resulting screenshot with mockup 03, then refine any measured spacing or routing differences.
+
+## Multi-agent preview layout correction — 17 December 2026
+
+**Scope:** Product-owner screenshot showed Supervisor beside both workers and Shared LLM beside the APIs, compressing the synthetic multi-agent graph relative to mockup 06.
+
+**Changed files:** `extension/src/ui/lessonPanel.ts`, `docs/development-status.md`.
+
+**Implemented:** The synthetic multi-agent preview now has four measured HTML ranks: User; Supervisor; Sales and Inventory agents; Sales API, shared LLM, and Inventory API. The bottom row stays in that order with one logical shared model. Preview opens at interaction 13/18, highlighting Inventory Agent → Shared LLM while showing earlier paths. This fixture-specific placement does not change real-trace topology or claim that production grouping is implemented.
+
+**Actual results:** Compile, lint, and unit tests passed (44/44). Extension Development Host visual verification at the product owner's width remains pending. Next: compare the revised screenshot against mockup 06 and tune spacing if necessary.
+
+## Multi-agent grouped summary preview — 17 December 2026
+
+**Scope:** Product-owner screenshot showed the synthetic multi-agent summary grouped by sender rather than the hierarchy in mockup 07.
+
+**Changed files:** `extension/src/ui/lessonPanel.ts`, `extension/src/test/unit/previewTraces.test.ts`, `docs/development-status.md`.
+
+**Implemented:** The synthetic multi-agent grouped view now presents user request, supervisor, parallel Sales and Inventory branches, child model/API calls, observed request and return replay links, branch completion, and final response. Sales starts expanded; Inventory starts collapsed; both can be toggled. The preview pairs are validated against the synthetic interaction sequence. Actual lesson runs continue to use their existing grouping until real parent/branch trace relationships are available.
+
+**Actual results:** Compile, lint, and unit tests passed (44/44). The revised grouped view has not been visually inspected in the Extension Development Host. Next: compare at the product owner's sidebar width and refine spacing from the resulting screenshot.
+
+## Single-agent grouped summary alignment — 17 December 2026
+
+**Scope:** Product-owner screenshots showed the Flow completed preview still grouped interactions by sender while the multi-agent preview used hierarchical call cards.
+
+**Changed files:** `extension/src/ui/lessonPanel.ts`, `extension/src/test/unit/previewTraces.test.ts`, `docs/development-status.md`.
+
+**Implemented:** Synthetic single-agent previews now use the same summary structure: user request, Agent Orchestrator model/tool call cards with observed request and return step links, and final response when observed. Partial error previews show an unobserved return explicitly rather than inventing one. The test verifies the fixture request/return pair positions. Actual lesson run grouping is unchanged pending real parent/invocation relationships.
+
+**Actual results:** Compile, lint, and unit tests passed (44/44) before the added pair assertion; the final unit run is recorded in the command output for this change. Extension Development Host visual verification remains pending.
+
+## Summary default tab selection — 17 December 2026
+
+**Scope:** Opening Summary first rendered Grouped content without highlighting the Grouped button.
+
+**Changed files:** `extension/src/ui/lessonPanel.ts`, `docs/development-status.md`.
+
+**Implemented:** Main Flow/Summary/Usage tab switching now changes only main-tab classes, preserving the nested Grouped/Chronological selection. Grouped remains the initial visible and selected subview.
+
+**Actual results:** Compile, lint, and unit tests passed (44/44). Extension Development Host visual verification remains pending.
+
+## Chronological summary visual alignment — 17 December 2026
+
+**Scope:** Product-owner screenshot showed compact two-line text rows for the multi-agent Chronological summary, differing from mockup 08's actor chips, directional arrows, and row spacing.
+
+**Changed files:** `extension/src/ui/lessonPanel.ts`, `docs/development-status.md`.
+
+**Implemented:** Chronological rows now use global two-digit ordinals, separate source and destination actor chips, request/return symbols with distinct colors, and a readable action line with model/API call ordinal when derivable from observed requests. Rows remain buttons that jump to the corresponding Flow step. The view shows interaction count and observed order for synthetic previews. No synthetic interaction is added to actual runs.
+
+**Actual results:** Compile, lint, and unit tests passed (44/44). Extension Development Host screenshot comparison remains pending; exact VS Code theme and font rendering may differ from the reference PNG.
+
+## Capstone Usage and simulator preview alignment — 17 December 2026
+
+**Scope:** Product-owner screenshot showed the synthetic capstone preview as a dense metrics card and form, with an exposed report textarea, unlike mockup 10.
+
+**Changed files:** `extension/src/ui/previewTraces.ts`, `extension/src/ui/lessonPanel.ts`, `extension/src/test/unit/previewTraces.test.ts`, `docs/development-status.md`.
+
+**Implemented:** The capstone design preview now uses synthetic 2,500-token / $0.00900 usage totals, separate invocation cards, a reference-rate note, and a capstone simulator with baseline/optimized controls, six prominent assumptions, live calculation, and a projected monthly cost card. The report textarea is absent from the preview. Preview title and duration reflect the illustrative capstone and restore when returning to actual lesson runs. Synthetic pricing is explicitly labelled; no provider call or billing is implied. The actual capstone simulator keeps its existing advanced fields and report workflow.
+
+**Actual results:** Compile, lint, and unit tests passed (45/45). The generated webview script also parsed successfully in a local Node smoke check. Extension Development Host visual verification remains pending.
