@@ -3,6 +3,11 @@ import { test } from 'node:test';
 import { TraceStore } from '../../trace/store';
 import { normalizeEvent } from '../../trace/normalizer';
 import type { TraceEvent } from '../../trace/types';
+import { TraceFileTailer } from '../../trace/tailer';
+import { mkdtempSync, writeFileSync, appendFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createRunTrace, finishRunTrace, loadLessonTraces } from '../../trace/persistence';
 
 test('normalizer accepts a valid invocation.started and redacts secrets', () => {
   const raw = { schemaVersion: 1, eventId: 'e1', runId: 'r1', producerId: 'p', producerSequence: 1, timestampMs: 10, type: 'invocation.started', invocationId: 'i1', attemptId: 'a1', sourceId: 'agent', targetId: 'llm', channelId: 'c', operation: 'chat', attemptNumber: 1, input: { text: 'api_key=secret12345678', truncated: false, redacted: false } };
@@ -54,4 +59,52 @@ test('store snapshot and run selection', () => {
   const ss = store.storeSnapshot();
   assert.equal(ss.runIds.length, 2);
   assert.equal(ss.selectedRunId, 'r2');
+});
+test('tailer stop reads a trace line written just before task completion', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'viveka-trace-'));
+  try {
+    const path = join(directory, 'run.jsonl');
+    const store = new TraceStore();
+    store.startRun('r1', 'lesson', 1);
+    const tailer = new TraceFileTailer(store, 'r1', path);
+    tailer.start(1000);
+    writeFileSync(path, JSON.stringify({ schemaVersion: 1, eventId: 'e1', runId: 'r1', producerId: 'p', producerSequence: 1, timestampMs: 2, type: 'run.started', lessonKey: 'lesson' }) + '\n');
+    await tailer.stop();
+    assert.equal(store.getEvents('r1').length, 1);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+test('lesson trace files reload after restart without mixing lessons', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'viveka-history-'));
+  const runA = '11111111-1111-4111-8111-111111111111';
+  const runB = '22222222-2222-4222-8222-222222222222';
+  try {
+    const pathA = await createRunTrace(root, 'l01-concepts', runA);
+    const pathB = await createRunTrace(root, 'l05-tool-calling', runB);
+    appendFileSync(pathA, JSON.stringify({ schemaVersion: 1, eventId: 'a1', runId: runA, producerId: 'python', producerSequence: 1, timestampMs: 3, type: 'component.discovered', component: { id: 'llm', kind: 'llm', label: 'LLM' } }) + '\n');
+    await finishRunTrace(pathA, runA, 'succeeded');
+    await finishRunTrace(pathB, runB, 'failed');
+    const restored = new TraceStore();
+    const warnings: string[] = [];
+    await loadLessonTraces(root, 'l01-concepts', restored, w => warnings.push(w));
+    assert.deepEqual(restored.listRuns('l01-concepts'), [runA]);
+    assert.equal(restored.getRun(runA)?.status, 'succeeded');
+    assert.equal(restored.snapshot(runA)?.events.some(e => e.event.type === 'component.discovered'), true);
+    assert.equal(restored.getRun(runB), undefined);
+    await loadLessonTraces(root, 'l05-tool-calling', restored, w => warnings.push(w));
+    assert.equal(restored.getRun(runB)?.status, 'failed');
+    assert.deepEqual(warnings, []);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+test('lesson trace loader rejects a file with mismatched lesson identity', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'viveka-history-'));
+  const runId = '33333333-3333-4333-8333-333333333333';
+  try {
+    const path = await createRunTrace(root, 'l03-api', runId);
+    writeFileSync(path, JSON.stringify({ schemaVersion: 1, eventId: 'x', runId, producerId: 'extension', producerSequence: 1, timestampMs: 1, type: 'run.started', lessonKey: 'l05-tool-calling' }) + '\n');
+    const store = new TraceStore();
+    const warnings: string[] = [];
+    await loadLessonTraces(root, 'l03-api', store, w => warnings.push(w));
+    assert.equal(store.getRun(runId), undefined);
+    assert.match(warnings.join(' '), /unverified trace/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

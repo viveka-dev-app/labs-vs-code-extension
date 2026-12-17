@@ -9,6 +9,7 @@
   "lessons": [
     {
       "id": "l01-concepts",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "01 Agentic AI concepts",
       "content": "content/l01-concepts.md",
       "objectives": [
@@ -55,6 +56,7 @@
     },
     {
       "id": "l02-setup",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "02 Provider setup",
       "content": "content/l02-setup.md",
       "objectives": [
@@ -97,6 +99,7 @@
     },
     {
       "id": "l03-api",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "03 LLM APIs",
       "content": "content/l03-api.md",
       "objectives": [
@@ -139,6 +142,7 @@
     },
     {
       "id": "l04-agent",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "04 Building your first AI agent",
       "content": "content/l04-agent.md",
       "objectives": [
@@ -183,6 +187,7 @@
     },
     {
       "id": "l05-tool-calling",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "05 Tool calling",
       "content": "content/l05-tool-calling.md",
       "objectives": [
@@ -235,6 +240,7 @@
     },
     {
       "id": "l06-json",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "06 Structured JSON",
       "content": "content/l06-json.md",
       "objectives": [
@@ -277,6 +283,7 @@
     },
     {
       "id": "l07-memory",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "07 Memory",
       "content": "content/l07-memory.md",
       "objectives": [

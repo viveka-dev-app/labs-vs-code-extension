@@ -42,12 +42,13 @@ export function renderLessonHtml(course: Course, lesson: Lesson, body: string, s
   .video-preview iframe{width:100%;height:100%;border:0}.video-preview:has(iframe){padding:0}.video-preview:has(iframe)>:not(iframe){display:none}
   
 .flow-root{display:flex;flex-direction:column;gap:8px}
+.run-header select{display:block;max-width:100%;margin-top:6px;padding:4px;background:var(--surface);color:var(--fg);border:1px solid var(--border)}
 .tabs{display:flex;gap:6px;margin:8px 0}
 .tab{min-height:24px;padding:4px 8px;border:1px solid var(--border);background:var(--surface);color:var(--fg);border-radius:3px;cursor:pointer}
 .tab.active{background:var(--button);color:var(--button-fg);border-color:transparent}
 .tab-panel{min-width:0}
 .map-wrap{position:relative;min-height:120px;margin:8px 0}
-.flow-map{display:flex;flex-direction:column;gap:12px;align-items:center;min-width:0}
+.flow-map{display:flex;flex-direction:column;gap:36px;align-items:center;min-width:0}
 .rank{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .node{min-width:90px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);text-align:center}
 .node-title{font-size:12px;font-weight:600;color:var(--heading)}
@@ -70,7 +71,7 @@ export function renderLessonHtml(course: Course, lesson: Lesson, body: string, s
 .tab.active{background:var(--button);color:var(--button-fg);border-color:transparent}
 .tab-panel{min-width:0}
 .map-wrap{position:relative;min-height:120px;margin:8px 0}
-.flow-map{display:flex;flex-direction:column;gap:12px;align-items:center;min-width:0}
+.flow-map{display:flex;flex-direction:column;gap:36px;align-items:center;min-width:0}
 .rank{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .node{min-width:90px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);text-align:center}
 .node-title{font-size:12px;font-weight:600;color:var(--heading)}
@@ -151,7 +152,7 @@ export function renderLessonHtml(course: Course, lesson: Lesson, body: string, s
   ${lesson.content?accordion('guide','Guide','book',guide):''}
   ${lesson.execution?.enabled?accordion('flow','Execution Flow','flow','<div id="flow-root" class="flow-root"><div class="run-header" id="run-header">Ready. Run the lesson to capture an execution trace.</div><div class="tabs"><button type="button" class="tab active" data-tab="flow">Flow</button><button type="button" class="tab" data-tab="summary">Summary</button><button type="button" class="tab" data-tab="usage" id="usage-tab" hidden>Usage</button></div><div class="tab-panel" id="tab-flow"><div class="map-wrap"><div id="flow-map" class="flow-map"></div><svg id="flow-svg" class="flow-svg"></svg></div><div class="legend" id="legend">Pending grey · Visited green · Active blue · Failed red</div><div class="current-interaction" id="current-interaction"></div><div class="replay-controls"><button type="button" id="prev-step">Prev</button><button type="button" id="next-step">Next</button><button type="button" id="restart-step">Restart</button><button type="button" id="follow-live">Follow live</button><span id="step-counter"></span></div><div class="inspector" id="inspector"></div><div class="error-card" id="error-card" hidden></div></div><div class="tab-panel" id="tab-summary" hidden><div class="summary-tabs"><button type="button" class="tab active" data-summary="grouped">Grouped</button><button type="button" class="tab" data-summary="chronological">Chronological</button></div><div id="summary-grouped" class="summary-view"></div><div id="summary-chronological" class="summary-view" hidden></div></div><div class="tab-panel" id="tab-usage" hidden><div id="usage-summary" class="inspector"></div><div id="usage-models"></div><div id="usage-cost" class="inspector"></div><div id="simulator" class="inspector" hidden></div></div></div>','Ready'):''}
   </main><footer class="footer"><span class="row">${state.provider&&!/^No /i.test(state.provider)?'<i class="dot"></i>':''}${escape(state.provider||'')}</span><span>Viveka Labs</span></footer></div><script nonce="${nonce}">const api=acquireVsCodeApi(),scroll=document.querySelector('.scroll'),saved=api.getState();if(saved?.lessonId===${JSON.stringify(lesson.id)})scroll.scrollTop=saved.scrollTop||0;scroll.addEventListener('scroll',()=>api.setState({lessonId:${JSON.stringify(lesson.id)},scrollTop:scroll.scrollTop}));document.addEventListener('click',event=>{const target=event.target;if(!(target instanceof Element))return;const section=target.closest('button[data-section]');if(section){const open=section.getAttribute('aria-expanded')!=='true';section.setAttribute('aria-expanded',String(open));section.nextElementSibling.hidden=!open;if(!open){section.nextElementSibling.querySelector('video')?.pause();section.nextElementSibling.querySelector('iframe')?.remove()}api.postMessage({type:'section',section:section.dataset.section,open,lessonId:${JSON.stringify(lesson.id)}});return}const button=target.closest('button[data-action]');if(button&&!button.disabled){api.postMessage({type:'action',action:button.dataset.action,lessonId:${JSON.stringify(lesson.id)}});return}const embed=target.closest('button[data-embed]');if(embed){const src=embed.dataset.embed;if(src===${JSON.stringify(embedUri||"")}){const frame=document.createElement('iframe');frame.title='Video tutorial';frame.src=src;frame.allow='encrypted-media; picture-in-picture';frame.allowFullscreen=true;frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');embed.closest('[data-player]').append(frame)}return}const video=target.closest('button[data-video]');if(video){api.postMessage({type:'video',url:video.dataset.video,lessonId:${JSON.stringify(lesson.id)}});return}const link=target.closest('a[href]');if(link){event.preventDefault();api.postMessage({type:'link',url:link.getAttribute('href'),lessonId:${JSON.stringify(lesson.id)}})}});
-let traceState={run:null,events:[],revision:0,cursor:-1,followLive:true,selectedInvocation:null,usageSummary:null};
+let traceState={run:null,runs:[],events:[],revision:0,cursor:-1,followLive:true,selectedInvocation:null,usageSummary:null};
 function interactions(){return (traceState.events||[]).filter(e=>e.type==='interaction');}
 function components(){const r=traceState.run;const comps=r&&r.topology&&r.topology.components?r.topology.components:[];const seen=new Set();const out=[];for(const c of comps){if(!seen.has(c.id)){seen.add(c.id);out.push(c);}}for(const e of (traceState.events||[])){if(e.type==='component.discovered'&&e.component&&!seen.has(e.component.id)){seen.add(e.component.id);out.push(e.component);}}return out;}
 function channels(){const r=traceState.run;const chs=r&&r.topology&&r.topology.channels?r.topology.channels:[];const seen=new Set();const out=[];for(const c of chs){if(!seen.has(c.id)){seen.add(c.id);out.push(c);}}for(const e of (traceState.events||[])){if(e.type==='channel.discovered'&&e.channel&&!seen.has(e.channel.id)){seen.add(e.channel.id);out.push(e.channel);}}return out;}
@@ -160,9 +161,11 @@ function channelState(ch){const ints=interactions();const prefix=ints.slice(0,tr
 function renderTrace(){
   const root=document.getElementById('flow-root'); if(!root) return;
   const header=document.getElementById('run-header');
-  if(header){header.textContent=traceState.run? (traceState.run.status+' · '+interactions().length+' interactions'):'Ready. Run the lesson to capture an execution trace.';}
+  const status=traceState.run?.status||'Ready';
+  const statusLabel=document.querySelector('[data-section="flow"] .muted');if(statusLabel)statusLabel.textContent=status;
+  if(header){header.textContent=traceState.run? (status+' · '+interactions().length+' interactions'):'Ready. Run the lesson to capture an execution trace.';if(traceState.runs.length){const select=document.createElement('select');select.id='trace-run-select';select.setAttribute('aria-label','Select lesson run');for(const run of traceState.runs){const option=document.createElement('option');option.value=run.runId;option.textContent=new Date(run.startedAt).toLocaleString()+' · '+run.status;option.selected=run.runId===traceState.run?.runId;select.appendChild(option);}header.appendChild(select);}}
   const map=document.getElementById('flow-map'); const svg=document.getElementById('flow-svg');
-  if(map){map.innerHTML='';const groups=[[],[],[]];for(const c of components()){groups[rankOf(c.kind)].push(c);}for(const g of groups){if(g.length===0)continue;const row=document.createElement('div');row.className='rank';for(const c of g){const calls=(traceState.events||[]).filter(e=>e.type==='invocation.started'&&e.targetId===c.id&&interactions().slice(0,traceState.cursor+1).length>=0).length;const node=document.createElement('div');node.className='node';node.dataset.component=c.id;node.innerHTML='<div class="node-title">'+escapeHtml(c.label)+'</div><div class="node-sub">'+calls+' calls</div>';row.appendChild(node);}map.appendChild(row);}}
+  if(map){map.innerHTML='';const groups=[[],[],[]];for(const c of components()){groups[rankOf(c.kind)].push(c);}if(groups.every(g=>g.length===0)){const empty=document.createElement('div');empty.className='flow-empty';empty.textContent=traceState.run?'No instrumented interactions were captured for this run.':'Run this lesson to capture a new execution trace.';map.appendChild(empty);}for(const g of groups){if(g.length===0)continue;const row=document.createElement('div');row.className='rank';for(const c of g){const calls=(traceState.events||[]).filter(e=>e.type==='invocation.started'&&e.targetId===c.id&&interactions().slice(0,traceState.cursor+1).length>=0).length;const node=document.createElement('div');node.className='node';node.dataset.component=c.id;node.innerHTML='<div class="node-title">'+escapeHtml(c.label)+'</div><div class="node-sub">'+calls+' calls</div>';row.appendChild(node);}map.appendChild(row);}}
   // draw svg after layout
   if(svg&&map){requestAnimationFrame(()=>drawEdges(map,svg));}
   const ci=document.getElementById('current-interaction');
@@ -183,8 +186,14 @@ function drawEdges(map,svg){
     const sNode=map.querySelector('[data-component="'+ch.sourceId+'"]');const tNode=map.querySelector('[data-component="'+ch.targetId+'"]');
     if(!sNode||!tNode)continue;
     const sr=sNode.getBoundingClientRect();const tr=tNode.getBoundingClientRect();
-    const x1=sr.left-rect.left+sr.width/2;const y1=sr.top-rect.top+sr.height/2;
-    const x2=tr.left-rect.left+tr.width/2;const y2=tr.top-rect.top+tr.height/2;
+    const vertical=Math.abs((sr.top+sr.height/2)-(tr.top+tr.height/2))>=Math.abs((sr.left+sr.width/2)-(tr.left+tr.width/2));
+    const offset=ch.kind==='return'?-14:14;
+    const down=sr.top<tr.top;
+    const right=sr.left<tr.left;
+    const x1=vertical?sr.left-rect.left+sr.width/2+offset:(right?sr.right:sr.left)-rect.left;
+    const y1=vertical?(down?sr.bottom:sr.top)-rect.top:sr.top-rect.top+sr.height/2+offset;
+    const x2=vertical?tr.left-rect.left+tr.width/2+offset:(right?tr.left:tr.right)-rect.left;
+    const y2=vertical?(down?tr.top:tr.bottom)-rect.top:tr.top-rect.top+tr.height/2+offset;
     const line=document.createElementNS('http://www.w3.org/2000/svg','line');
     line.setAttribute('x1',x1);line.setAttribute('y1',y1);line.setAttribute('x2',x2);line.setAttribute('y2',y2);
     line.setAttribute('stroke', colorForState(channelState(ch)));
@@ -198,7 +207,8 @@ function colorForState(st){if(st==='active')return '#60a5fa';if(st==='visited'||
 function escapeHtml(v){return String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 window.addEventListener('message',event=>{
   const msg=event.data;if(!msg||typeof msg!=='object')return;
-  if(msg.type==='snapshot'){traceState.run=msg.run||null;traceState.events=msg.events||[];traceState.revision=msg.revision||0;traceState.usageSummary=msg.usageSummary||null;if(traceState.followLive){const ints=interactions();traceState.cursor=ints.length?ints.length-1:-1;}renderTrace();}
+  if(msg.lessonId!==${JSON.stringify(lesson.id)})return;
+  if(msg.type==='snapshot'){traceState.run=msg.run||null;traceState.runs=msg.runs||[];traceState.events=msg.events||[];traceState.revision=msg.revision||0;traceState.usageSummary=msg.usageSummary||null;if(traceState.followLive){const ints=interactions();traceState.cursor=ints.length?ints.length-1:-1;}renderTrace();}
   if(msg.type==='trace.batch'){if(msg.baseRevision!==undefined&&msg.baseRevision!==traceState.revision){api.postMessage({type:'resync',lastRevision:traceState.revision,lessonId:msg.lessonId});return;}traceState.events=traceState.events.concat(msg.events||[]);traceState.revision=msg.revision||traceState.revision;if(msg.usageSummary)traceState.usageSummary=msg.usageSummary;if(traceState.followLive){const ints=interactions();traceState.cursor=ints.length?ints.length-1:-1;}renderTrace();}
 });
 // controls
@@ -210,8 +220,11 @@ document.addEventListener('click',e=>{
   if(t.id==='restart-step'){traceState.followLive=false;traceState.cursor=-1;renderTrace();return;}
   if(t.id==='follow-live'){traceState.followLive=true;const ints=interactions();traceState.cursor=ints.length?ints.length-1:-1;renderTrace();return;}
 },true);
-api.postMessage({type:'ready'});
+document.addEventListener('change',e=>{const t=e.target;if(t instanceof HTMLSelectElement&&t.id==='trace-run-select')api.postMessage({type:'selectRun',lessonId:${JSON.stringify(lesson.id)},runId:t.value});});
+api.postMessage({type:'ready',lessonId:${JSON.stringify(lesson.id)}});
 const simulatorEnabled = ${lesson.execution?.simulatorEnabled?'true':'false'};
+const usageEnabled = ${lesson.execution?.usageEnabled?'true':'false'};
+const usageTab=document.getElementById('usage-tab');if(usageTab)usageTab.hidden=!usageEnabled;
 function renderSummary(){
   const grouped=document.getElementById('summary-grouped');
   const chrono=document.getElementById('summary-chronological');

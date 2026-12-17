@@ -51,7 +51,9 @@ export async function run(): Promise<void> {
   assert.match(html,/data-action="nextLesson"/);
   assert.ok(!html.includes('<script>alert(1)</script>'));
   assert.match(html,/data-section="guide" aria-expanded="true"/);
-  assert.doesNotMatch(html,/data-section="video"|data-section="flow"/);
+  assert.doesNotMatch(html,/data-section="video"/);
+  assert.match(html,/data-section="flow"/);
+  assert.match(html,/api\.postMessage\(\{type:'ready',lessonId:"l01-concepts"\}\)/);
   const videoHtml=renderLessonHtml(course,{...course.lessons[0],videoUrl:'https://www.youtube.com/watch?v=test',execution:{enabled:true}},'Guide',{projectReady:false,trusted:true,provider:'No provider',revealedHints:0},'testnonce');
   assert.match(videoHtml,/data-section="video" aria-expanded="false"/);
   assert.match(videoHtml,/data-section="flow" aria-expanded="false"/);

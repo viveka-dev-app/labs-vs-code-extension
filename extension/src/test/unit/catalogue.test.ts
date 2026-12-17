@@ -30,12 +30,16 @@ test('second course uses same contract', () => {
 });
 test('optional guide capabilities are validated without changing legacy lessons', () => {
   const course = loadBundledCourse(root);
-  assert.equal(course.lessons[0].execution, undefined);
+  assert.equal(course.lessons[0].execution?.enabled, true);
   const capstone = { ...course.lessons[0], kind: 'capstone', execution: { enabled: true, simulatorEnabled: true } };
   assert.equal(parseCourse(JSON.stringify({ ...course, lessons: [capstone] })).lessons[0].kind, 'capstone');
   assert.throws(() => parseCourse(JSON.stringify({ ...course, lessons: [{ ...capstone, kind: 'lesson' }] })), /Simulator requires/);
   assert.throws(() => parseCourse(JSON.stringify({ ...course, lessons: [{ ...capstone, video: { kind: 'local', uri: '../bad.mp4' } }] })), /Unsafe/);
   assert.throws(() => parseCourse(JSON.stringify({ ...course, lessons: [{ ...capstone, video: { kind: 'external', uri: 'https://evil.test/a' } }] })), /Unsafe video/);
+});
+test('first seven lessons expose captured execution flow', () => {
+  const course = loadBundledCourse(root);
+  assert.deepEqual(course.lessons.slice(0, 7).map(lesson => lesson.execution?.enabled), Array(7).fill(true));
 });
 test('tool calling lesson has a reviewed approved embed for LG1 playback check', () => {
   const lesson = loadBundledCourse(root).lessons.find(l => l.id === 'l05-tool-calling');

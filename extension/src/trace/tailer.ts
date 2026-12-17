@@ -42,11 +42,11 @@ export class TraceFileTailer {
   }
 
   async stop(): Promise<void> {
-    this.stopped = true;
     if (this.timer) clearInterval(this.timer);
     this.readChunk();
     // final flush attempt
     await new Promise(resolve => setTimeout(resolve, 50));
     this.readChunk();
+    this.stopped = true;
   }
 }

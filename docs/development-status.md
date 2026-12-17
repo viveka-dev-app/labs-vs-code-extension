@@ -376,3 +376,97 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 **Implemented:** Provider calls and the local embedding test now use `node:http`/`node:https` through `nodeFetcher` instead of the extension host global `fetch`. VS Code replaces global `fetch` in extensions; that path hung and did not honor the abort signal in the reporter's profile. `nodeFetcher` honors the abort signal, has a socket timeout and maps HTTP status without following redirects. Added a unit test with a local HTTP server.
 
 **Actual results:** Compile, lint, unit tests (34/34) and integration tests (exit 0) passed. Live compiled `OpenRouterProvider().listModels('test-key')` returned 473 models in 494 ms via `nodeFetcher`. The sidebar button was not clicked in a real VS Code window after the change.
+
+## IPv4 and DNS diagnostics â€” 16 December 2026
+
+**Scope:** OpenRouter loading still timed out after the Node transport change.
+
+**Changed files:** `extension/src/providers/provider.ts`, `extension/src/extension.ts`, `docs/development-status.md`.
+
+**Implemented:** `nodeFetcher` now requests IPv4 only (`family: 4`). Inline OpenRouter loading resolves `openrouter.ai` with `dns.lookup` before the request and logs the addresses or a DNS timeout. The existing 10-second abort and 20-second outer deadline remain.
+
+**Actual results:** Compile, lint, unit tests (34/34) and integration tests (exit 0) passed. The user must restart the Extension Development Host and send the new output lines.
+
+## OpenRouter proxy transport — 16 December 2026
+
+**Scope:** OpenRouter model loading still timed out. The reported DNS lookup succeeded, while a plain direct HTTPS probe also timed out.
+
+**Changed files:** `extension/src/providers/provider.ts`, `extension/src/extension.ts`, `extension/package.json`, `extension/package-lock.json`, `docs/development-status.md`.
+
+**Implemented:** HTTPS provider requests use the VS Code `http.proxy` setting, falling back to `HTTPS_PROXY` or `https_proxy`. The proxy agent dependency is pinned at 7.0.6. Removed the preliminary DNS and HTTP/HTTPS probes that delayed model loading and could hang independently of the model request. Logs identify proxy versus direct transport without printing the proxy URL or credentials. Ollama remains local and direct.
+
+**Actual results:** `npm.cmd run compile`, `npm.cmd run lint`, and `npm.cmd run test:unit` passed (34/34). A live VS Code OpenRouter request through the user's network was not available to verify. If both the VS Code setting and proxy environment variables are empty, the extension still attempts direct HTTPS; the reported direct HTTPS timeout may persist until a reachable proxy is configured or network access is restored.
+
+**Next recommended step:** Restart the Extension Development Host and retry Refresh models. If the output says `direct HTTPS` and still times out, configure VS Code `http.proxy` with the network's proxy URL, then retry.
+
+**Follow-up, 16 December 2026:** The next user retry reported `direct HTTPS` and the outer 20-second timeout. Windows proxy settings and WinHTTP showed direct access; no proxy environment variable was set. A shell connectivity check could not connect to `openrouter.ai:443` from this sandbox (curl reported `Bad access`), so network reachability in the user's VS Code process remains unverified. The Node transport now rejects immediately on AbortSignal instead of waiting for a socket error, and the Setup view explains direct HTTPS timeout with a proxy/connectivity action. Added an in-flight abort unit test. Compile, lint and unit tests passed (35/35). Live OpenRouter loading remains blocked pending a reachable route or proxy in the user's environment.
+
+## Windows curl model-list transport — 17 December 2026
+
+**Scope:** The user's VS Code terminal returned HTTP 200 from `curl.exe -I https://openrouter.ai/api/v1/models`, while the extension-host Node HTTPS model request still timed out. The Setup webview already uses `postMessage` and `onDidReceiveMessage`; its start log confirms delivery to the extension host.
+
+**Changed files:** `extension/src/providers/provider.ts`, `extension/src/extension.ts`, `extension/src/test/unit/provider.test.ts`, `docs/development-status.md`.
+
+**Implemented:** On Windows, the default OpenRouter model-list request uses `curl.exe` with a fixed argument list and no shell. The SecretStorage key is sent through curl's stdin configuration as an Authorization header; it is not placed in command arguments, URLs, logs, or the webview. Output is size bounded, the process has connect and total timeouts, and cancellation kills it. Other platforms and injected fake transports retain the Node path. Setup logs the selected model transport.
+
+**Actual results:** `npm.cmd run compile`, `npm.cmd run lint`, and `npm.cmd run test:unit` passed (36/36). A local HTTP server test verified that curl sends the Authorization header and preserves 200/401 status. A live OpenRouter model-list call from the Extension Development Host was not run; the user needs to restart that host and retry Refresh models. The separate OpenRouter inference path still uses Node HTTPS and may have the same network issue if model loading succeeds.
+
+## OpenRouter connection-test transport — 17 December 2026
+
+**Scope:** After Windows curl made model fetching work, the OpenRouter connection test still timed out after 10 seconds because inference continued through Node HTTPS.
+
+**Changed files:** `extension/src/providers/provider.ts`, `extension/src/test/unit/provider.test.ts`, `docs/development-status.md`.
+
+**Implemented:** Default OpenRouter inference on Windows now uses the existing curl transport. The fixed chat-test JSON body and Authorization header are passed through curl's stdin configuration; neither appears in process arguments, URLs, logs, or the webview. Curl configuration quotes and escapes the JSON body. The existing fake-fetcher path for unit tests remains available.
+
+**Actual results:** Compile, lint and unit tests passed (37/37). A local HTTP server verified POST method, JSON Content-Type, exact body with escaped quotes/newline, Authorization header, and parsed response. Live OpenRouter inference was not run; the user should restart the Extension Development Host and retry Test Connection. A model can still reject a test request for capability, availability, rate or credit reasons; this transport change addresses the observed timeout path only.
+
+## OpenRouter HTTP error visibility — 17 December 2026
+
+**Scope:** With the curl inference transport, Test Connection reached OpenRouter in about one second but showed only a generic provider error.
+
+**Changed files:** `extension/src/providers/provider.ts`, `extension/src/test/unit/provider.test.ts`, `docs/development-status.md`.
+
+**Implemented:** Provider errors now include the numeric HTTP status without logging the response body or key. HTTP 400 and 422 are classified as rejected requests, while 401/403, 402, 404, 429 and server errors retain their existing categories. This reveals whether the selected model or request is rejected, credentials or credits are involved, or the provider failed.
+
+**Actual results:** Compile, lint and unit tests passed (37/37), including status classification checks. Live status is still unknown; restart the Extension Development Host and retry Test Connection to capture it. Do not claim the selected free model works until that test succeeds.
+
+## OpenRouter chat-model diagnostics — 17 December 2026
+
+**Scope:** Live model loading worked. Connection tests returned HTTP 400 for `scaledown/toolcall-fast:free` and `google/lyria-4`, and a response with no chat text/tool call for `~recursive/flint-latest:free`.
+
+**Changed files:** `extension/src/providers/provider.ts`, `extension/src/test/unit/provider.test.ts`, `docs/development-status.md`.
+
+**Implemented:** The response parser now detects an OpenRouter error object even with HTTP 200 and distinguishes empty chat output from successful text/tool output. It does not display the raw provider message, which could include request content or secrets. The test prompt still checks text chat and does not assert support for audio or tool-only models.
+
+**Actual results:** Compile, lint and unit tests passed (38/38). The new tests cover top-level and choice-level error objects and empty output. Live success with a general text chat model remains unverified. OpenRouter documents ScaleDown Toolcall Fast as requiring supplied tools and returning only tool calls; Lyria 4 is a music/audio model. The selected Flint response shape cannot be identified from the logged output alone.
+
+## Lessons 01–07 Execution Flow visibility — 17 December 2026
+
+**Scope:** The product owner ran Lessons 01–07 successfully but saw no Execution Flow section in the Lab Guide.
+
+**Changed files:** `extension/resources/courses/agentic-ai/course.json`, `extension/src/ui/lessonPanel.ts`, `extension/src/test/unit/catalogue.test.ts`, `docs/development-status.md`.
+
+**Implemented:** Enabled the existing Execution Flow and Usage UI for Lessons 01–07 in the bundled manifest. The reported project already contains versioned trace files with component, channel, invocation, interaction and usage events, confirming the capture path was active; the section was hidden solely by manifest metadata. The flow map now gives an honest empty-state message when a run emits no instrumented interactions, as may happen for the provider setup lesson.
+
+**Actual results:** `npm.cmd run compile`, `npm.cmd run lint`, and `npm.cmd run test:unit` passed (39/39). A unit test verifies the first seven manifest entries enable flow. The Extension Development Host UI was not inspected live after this change. The current TraceStore is in memory, so previously captured files are not replayed automatically after restarting; rerun a lesson to populate the visible flow. Lesson execution exit 0 remains distinct from an assessment pass.
+
+## Execution Flow rendering repair — 17 December 2026
+
+**Scope:** The product owner supplied `D:\Viveka\tests\Debug-1.mp4`. Around 8 seconds the Lesson 03 graph appears while the section still says Ready; around 13 seconds it disappears after task completion. Lesson 05 repeats the same initial/brief graph behavior around 33–36 seconds. The graph also draws request and return arrows through node centers, and Usage remains hidden.
+
+**Changed files:** `extension/src/ui/lessonPanel.ts`, `extension/src/trace/tailer.ts`, `extension/src/extension.ts`, `extension/src/test/unit/trace.test.ts`, `extension/src/test/suite/index.ts`, `docs/development-status.md`.
+
+**Implemented:** Webview ready messages now include the current lesson ID, so the extension's existing message validation accepts them and restores the selected run snapshot after every rerender. Incoming trace messages are checked against the displayed lesson. The section status follows the run; Usage is shown when enabled. Flow arrows attach to node edges with separate request/return lanes and more vertical spacing. Task completion now drains the final trace file chunk before finalizing the run and sends a final snapshot. Added a final-flush unit test and an extension-host HTML assertion for the ready message.
+
+**Actual results:** `npm.cmd run compile`, `npm.cmd run lint`, and `npm.cmd run test:unit` passed (40/40). `npm.cmd run test:integration` could not launch VS Code: Electron reported an ACL denial for its cached `.vscode-test` install (AppContainer package SID present, ALL APPLICATION PACKAGES read entry absent; exit 2147483651). No ACL or sandbox security setting was changed to bypass this. Live visual verification in the Extension Development Host remains needed, including Lesson 03 completion and Lesson 05 tool flow.
+
+## Lesson-scoped trace persistence and snapshot fix — 17 December 2026
+
+**Scope:** After the rendering repair, a completed graph remained visible but lost call counts and other data. Reopening a lesson did not restore previous diagrams. The product owner requested the trace lifecycle in `docs/viveka-lab-guide-design` and lesson-specific local trace files.
+
+**Changed files:** `extension/src/trace/persistence.ts`, `extension/src/extension.ts`, `extension/src/ui/lessonPanel.ts`, `extension/src/test/unit/trace.test.ts`, `docs/development-status.md`.
+
+**Implemented:** The host now sends normalized events rather than `StoredEvent` wrappers in every snapshot; live batches already used normalized events, so final snapshots no longer erase the map/call counts. New runs write a versioned start event to `.viveka/traces/<lessonId>/<runId>.jsonl`, append actual runner completion, and retain the existing validated/redacted live tailing path. Opening a lesson reloads up to ten of its latest run files into the canonical host store and restores the selected diagram, summary, and usage without a new run. A small run selector permits switching among saved runs. The legacy `artifacts/trace.jsonl` remains untouched because its unversioned rows lack reliable run/lesson correlation and cannot safely reconstruct directed flow. Existing flat `.viveka/traces/<runId>.jsonl` files from before this change likewise lack durable lesson identity and are not auto-assigned to a lesson.
+
+**Actual results:** Compile, lint and unit tests passed (42/42). Tests cover two lesson-scoped run files surviving a fresh store, status and event restoration, and rejection of a file claiming another lesson. Extension-host visual testing remains blocked by the previously recorded Electron ACL denial; no security setting was changed. Manual verification: run Lesson 03 once with this build, wait for completion, reopen it and restart the Extension Development Host; verify call count, diagram, usage and run selector. Previously produced unassigned flat files require a new run to enter the lesson-scoped history. Local files are retained; only the newest ten per lesson are loaded into memory, so disk retention is not yet bounded.

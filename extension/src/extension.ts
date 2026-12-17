@@ -6,13 +6,14 @@ import { Course, Lesson } from './content/catalogue';
 import { CoursesPanel } from './ui/coursesPanel';
 import { createProject, readProject } from './workspace/project';
 import { PythonRuntimeProvider } from './runtime/python';
-import { launchEnvironment, LLMProvider, nodeFetcher, OllamaProvider, OpenRouterProvider, ModelInfo, Usage } from './providers/provider';
+import { configureHttpsProxy, launchEnvironment, LLMProvider, nodeFetcher, OllamaProvider, OpenRouterProvider, ModelInfo, Usage } from './providers/provider';
 import { LocalProgressRepository, lessonProgress, completionPercentage, canComplete, adjacent } from './progress/progress';
 import { BasicAssessmentProvider } from './assessment/assessment';
 import { runPytest } from './assessment/pytest';
 import { safeProjectFile } from './runtime/python';
 import { TraceStore } from './trace/store';
 import { TraceFileTailer } from './trace/tailer';
+import { createRunTrace, finishRunTrace, loadLessonTraces } from './trace/persistence';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { summarizeUsage } from './usage/usage';
@@ -34,6 +35,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const assessments = new BasicAssessmentProvider();
   const traceStore = new TraceStore();
   const activeTailers = new Map<string, TraceFileTailer>();
+  const tracePaths = new Map<string, string>();
   let pricingRegistry: PricingRegistry = { registryVersion: 'none', currency: 'USD', entries: [] };
   try { pricingRegistry = JSON.parse(readFileSync(join(context.extensionPath, 'resources', 'pricing', 'registry.json'), 'utf8')) as PricingRegistry; } catch { /* usage cost unavailable */ }
   let environmentState='Not checked';
@@ -53,13 +55,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const lesson = typeof m.lessonId === 'string' ? m.lessonId : panel.currentLessonId;
     const runs = lesson ? traceStore.listRuns(lesson) : [];
     const requestedRun = typeof m.runId === 'string' ? m.runId : undefined;
-    const runId = requestedRun && runs.includes(requestedRun) ? requestedRun : runs[0];
+    const selected=traceStore.storeSnapshot().selectedRunId;
+    const runId = requestedRun && runs.includes(requestedRun) ? requestedRun : selected && runs.includes(selected) ? selected : runs[0];
     if (m.type === 'ready' || m.type === 'resync') {
-      if (runId) { const snap = traceStore.snapshot(runId); if (snap) { const usageSummary = summarizeUsage(snap.events.map(e=>e.event)); for (const key of Object.keys(usageSummary.byModel)) { const m = usageSummary.byModel[key]; const entry = findPricing(pricingRegistry, m.provider, m.model); m.costUsd = estimateCostUsd({ inputTokens: m.inputTokens, outputTokens: m.outputTokens, cachedReadTokens: null, cacheWriteTokens: null }, entry); } panel.postTraceMessage({ type: 'snapshot', lessonId: lesson, run: snap.run, events: snap.events, revision: snap.revision, usageSummary }); } }
+      if (runId) { const snap = traceStore.snapshot(runId); if (snap) { const usageSummary = summarizeUsage(snap.events.map(e=>e.event)); for (const key of Object.keys(usageSummary.byModel)) { const m = usageSummary.byModel[key]; const entry = findPricing(pricingRegistry, m.provider, m.model); m.costUsd = estimateCostUsd({ inputTokens: m.inputTokens, outputTokens: m.outputTokens, cachedReadTokens: null, cacheWriteTokens: null }, entry); } panel.postTraceMessage({ type: 'snapshot', lessonId: lesson, run: snap.run, events: snap.events.map(e=>e.event), revision: snap.revision, usageSummary, runs:runs.map(id=>traceStore.getRun(id)) }); } }
       return;
     }
     if (m.type === 'selectRun' && typeof m.runId === 'string') {
-      if (traceStore.selectRun(m.runId)) { const snap = traceStore.snapshot(m.runId); if (snap) { const usageSummary = summarizeUsage(snap.events.map(e=>e.event)); for (const key of Object.keys(usageSummary.byModel)) { const m = usageSummary.byModel[key]; const entry = findPricing(pricingRegistry, m.provider, m.model); m.costUsd = estimateCostUsd({ inputTokens: m.inputTokens, outputTokens: m.outputTokens, cachedReadTokens: null, cacheWriteTokens: null }, entry); } panel.postTraceMessage({ type: 'snapshot', lessonId: lesson, run: snap.run, events: snap.events, revision: snap.revision, usageSummary }); } }
+      if (runs.includes(m.runId) && traceStore.selectRun(m.runId)) { const snap = traceStore.snapshot(m.runId); if (snap) { const usageSummary = summarizeUsage(snap.events.map(e=>e.event)); for (const key of Object.keys(usageSummary.byModel)) { const m = usageSummary.byModel[key]; const entry = findPricing(pricingRegistry, m.provider, m.model); m.costUsd = estimateCostUsd({ inputTokens: m.inputTokens, outputTokens: m.outputTokens, cachedReadTokens: null, cacheWriteTokens: null }, entry); } panel.postTraceMessage({ type: 'snapshot', lessonId: lesson, run: snap.run, events: snap.events.map(e=>e.event), revision: snap.revision, usageSummary, runs:runs.map(id=>traceStore.getRun(id)) }); } }
       return;
     }
     if (m.type === 'inspect') {
@@ -101,7 +104,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   }
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 10);
   status.text = '$(circle-outline) Viveka: environment unchecked'; status.command = 'viveka.diagnostics'; status.show(); context.subscriptions.push(status);
-  const runtime = new PythonRuntimeProvider(log, (message, lessonId, exitCode, runId, cancelled) => { status.text = message; void (async()=>{try{const record=await progress();const lesson=course.lessons.find(l=>l.id===lessonId);if(!lesson)return;const p=lessonProgress(record,lesson);p.lastRun=exitCode===0&&!cancelled?'succeeded':cancelled||exitCode===undefined?'cancelled':'failed';if(exitCode===0&&!cancelled)p.lastSuccessfulExecution=new Date().toISOString();p.updatedAt=new Date().toISOString();record.lessons[lessonId]=p;await saveProgress(record);}catch{/* project may have closed */}})(); if(runId){const tailer=activeTailers.get(runId);void tailer?.stop();activeTailers.delete(runId);const endedAt=Date.now();if(cancelled)traceStore.finalizeRun(runId,'cancelled',endedAt);else if(exitCode===0)traceStore.finalizeRun(runId,'succeeded',endedAt);else if(exitCode===undefined)traceStore.finalizeRun(runId,'interrupted',endedAt);else traceStore.finalizeRun(runId,'failed',endedAt);} });
+  const runtime = new PythonRuntimeProvider(log, (message, lessonId, exitCode, runId, cancelled) => {
+    status.text = message;
+    void (async()=>{
+      try{const record=await progress();const lesson=course.lessons.find(l=>l.id===lessonId);if(lesson){const p=lessonProgress(record,lesson);p.lastRun=exitCode===0&&!cancelled?'succeeded':cancelled||exitCode===undefined?'cancelled':'failed';if(exitCode===0&&!cancelled)p.lastSuccessfulExecution=new Date().toISOString();p.updatedAt=new Date().toISOString();record.lessons[lessonId]=p;await saveProgress(record);}}catch{/* project may have closed */}
+    })();
+    if(runId)void (async()=>{
+      const terminal=cancelled?'cancelled':exitCode===0?'succeeded':exitCode===undefined?'interrupted':'failed';
+      const tracePath=tracePaths.get(runId);
+      if(tracePath){try{await finishRunTrace(tracePath,runId,terminal);}catch{log.appendLine('Trace warning: could not persist run completion.');}tracePaths.delete(runId);}
+      const tailer=activeTailers.get(runId);
+      await tailer?.stop();
+      activeTailers.delete(runId);
+      const endedAt=Date.now();
+      traceStore.finalizeRun(runId,terminal,endedAt);
+      const snap=traceStore.snapshot(runId);
+      if(snap){const usageSummary=summarizeUsage(snap.events.map(e=>e.event));for(const key of Object.keys(usageSummary.byModel)){const m=usageSummary.byModel[key];const entry=findPricing(pricingRegistry,m.provider,m.model);m.costUsd=estimateCostUsd({inputTokens:m.inputTokens,outputTokens:m.outputTokens,cachedReadTokens:null,cacheWriteTokens:null},entry);}panel.postTraceMessage({type:'snapshot',lessonId,run:snap.run,events:snap.events.map(e=>e.event),revision:snap.revision,usageSummary,runs:traceStore.listRuns(lessonId).map(id=>traceStore.getRun(id))});}
+    })();
+  });
   const llms: Record<'ollama'|'openrouter', LLMProvider> = { ollama: new OllamaProvider(), openrouter: new OpenRouterProvider() };
   const providerKey = 'viveka.llm.provider';
   const modelKey = (id: string): string => `viveka.llm.model.${id}`;
@@ -191,6 +211,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       try {
         const key=await accessKey(llm);
         log.appendLine(llm.id==='openrouter'?`OpenRouter key ${key?'found':'missing'} in SecretStorage.`:'Local Ollama needs no key.');
+        if(llm.id==='openrouter'){
+          const proxy=vscode.workspace.getConfiguration('http').get<string>('proxy') || process.env.HTTPS_PROXY || process.env.https_proxy;
+          configureHttpsProxy(proxy);
+          log.appendLine(`OpenRouter model transport: ${process.platform==='win32'?'Windows curl':proxy?'configured HTTPS proxy':'direct HTTPS'}.`);
+        }
         const models=await Promise.race([
           llm.listModels(key),
           new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error('Loading models timed out after 20 seconds.')),20000);})
@@ -198,7 +223,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         log.appendLine(`${llm.id} model list returned ${models.length} models in ${Date.now()-started} ms.`);
         if(active()?.id===llm.id){setupTree.setModels(llm.id,models.map(m=>({id:m.id,label:`${m.id}${llm.id==='openrouter'?(m.free?' (free)':' (check pricing)'):''}`})));connectionState='Not tested';setupTree.refresh();}
       }
-      catch(error){log.appendLine(`${llm.id} model list failed after ${Date.now()-started} ms: ${String(error)}`);if(active()?.id===llm.id){connectionState='Failed';setupTree.setModelsError(llm.id,String(error));}}
+      catch(error){log.appendLine(`${llm.id} model list failed after ${Date.now()-started} ms: ${String(error)}`);if(active()?.id===llm.id){connectionState='Failed';const proxy=vscode.workspace.getConfiguration('http').get<string>('proxy') || process.env.HTTPS_PROXY || process.env.https_proxy;setupTree.setModelsError(llm.id,llm.id==='openrouter'&&process.platform!=='win32'&&!proxy&&String(error).toLowerCase().includes('timed out')?'Direct HTTPS timed out. Check access to openrouter.ai:443 or configure the network proxy in VS Code http.proxy.':String(error));}}
       finally {if(timer)clearTimeout(timer);if(active()?.id===llm.id&&setupTree.snapshot().modelsLoading){connectionState='Failed';setupTree.setModelsError(llm.id,'Model loading did not finish. Check the Viveka Labs Execution output and retry.');}}
       return;
     }
@@ -364,9 +389,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const answer = await vscode.window.showWarningMessage(`Run editable ${lesson.run.module} in ${root} using the course .venv? ${lesson.run.requiresLlm ? `Provider: ${describe()}. ${llm?.id === 'openrouter' ? 'Prompts, context and tool results leave this machine; inference may be paid. ' : ''}Editable Python can access the injected key. Local traces may contain input and tool metadata.` : 'No LLM credentials will be injected.'}`, { modal: true }, 'Run');
     if (answer !== 'Run') return;
     const runId = randomUUID();
-    const traceDir = join(root, '.viveka', 'traces');
-    await mkdir(traceDir, { recursive: true });
-    const tracePath = join(traceDir, `${runId}.jsonl`);
+    const tracePath = await createRunTrace(root, lesson.id, runId);
+    tracePaths.set(runId, tracePath);
     const env = launchEnvironment(process.env, lesson.run.requiresLlm ? llm : undefined, model, key);
     if (lesson.run.requiresEmbedding && embedding) env.VIVEKA_EMBED_MODEL = embedding;
     env.VIVEKA_RUN_ID = runId;
@@ -382,7 +406,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     activeTailers.set(runId, tailer);
     tailer.start();
     const startSnap = traceStore.snapshot(runId);
-    if (startSnap) { const usageSummary = summarizeUsage(startSnap.events.map(e=>e.event)); panel.postTraceMessage({ type: 'snapshot', lessonId: lesson.id, run: startSnap.run, events: startSnap.events, revision: startSnap.revision, usageSummary }); }
+    if (startSnap) { const usageSummary = summarizeUsage(startSnap.events.map(e=>e.event)); panel.postTraceMessage({ type: 'snapshot', lessonId: lesson.id, run: startSnap.run, events: startSnap.events.map(e=>e.event), revision: startSnap.revision, usageSummary, runs:traceStore.listRuns(lesson.id).map(id=>traceStore.getRun(id)) }); }
     const record=await progress(); const p=lessonProgress(record,lesson); p.status=p.status==='completed'?'completed':'inProgress'; p.attempts++; p.updatedAt=new Date().toISOString(); record.lessons[lesson.id]=p; record.lastLesson=lesson.id; await saveProgress(record);
     await runtime.run(root, course, lesson, env, runId); panel.runAccepted(lesson.id); lastLesson = lesson.id; status.text = `$(play) Viveka: running ${lesson.title}`;
   })));
@@ -431,6 +455,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       try { record=await progress(); record.lastLesson=lesson.id; const p=lessonProgress(record,lesson); if(p.status==='notStarted')p.status='inProgress'; p.updatedAt=new Date().toISOString(); record.lessons[lesson.id]=p; await saveProgress(record); } catch { /* catalogue remains readable without a project */ }
       const body=await provider.readText(course,lesson.content);
       if (requestedLessonId !== pendingLessonId) return;
+      if(record && lesson.execution?.enabled) await loadLessonTraces(await projectRoot(),lesson.id,traceStore,w=>log.appendLine(w));
       documents.set(`/lesson/${lesson.id}`,lessonMarkdown(lesson,body));
       await panel.show(course,lesson,body,{projectReady:!!record,trusted:vscode.workspace.isTrusted,provider:describe(),progress:record,revealedHints:context.workspaceState.get<number>(`viveka.hint.${course.version}.${lesson.id}`)??0});
       if (record && lesson.files?.length) {
