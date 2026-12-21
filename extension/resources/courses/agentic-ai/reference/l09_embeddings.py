@@ -3,15 +3,16 @@ import json
 import os
 import urllib.request
 from math import sqrt
-from viveka.core import ROOT
+from viveka.core import ROOT, observed_call
 
 
 def embed(texts):
-    body = json.dumps({'model':os.environ['VIVEKA_EMBED_MODEL'],'input':texts}).encode()
-    req = urllib.request.Request('http://127.0.0.1:11434/api/embed', data=body,
-                                 headers={'Content-Type':'application/json'})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        return json.load(r)['embeddings']
+    with observed_call('lesson', 'model:ollama-embed', 'embed', 'model'):
+        body = json.dumps({'model':os.environ['VIVEKA_EMBED_MODEL'],'input':texts}).encode()
+        req = urllib.request.Request('http://127.0.0.1:11434/api/embed', data=body,
+                                     headers={'Content-Type':'application/json'})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return json.load(r)['embeddings']
 
 
 def cosine(a,b):

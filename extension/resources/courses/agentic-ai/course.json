@@ -326,6 +326,7 @@
     },
     {
       "id": "l08-database",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "08 Deterministic sales data",
       "content": "content/l08-database.md",
       "objectives": [
@@ -376,6 +377,7 @@
     },
     {
       "id": "l09-rag",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "09 Retrieval and generation",
       "content": "content/l09-rag.md",
       "objectives": [
@@ -418,6 +420,7 @@
     },
     {
       "id": "l09-embeddings",
+      "execution": { "enabled": true, "usageEnabled": false },
       "title": "09a Optional local embeddings",
       "content": "content/l09-embeddings.md",
       "objectives": [
@@ -460,6 +463,7 @@
     },
     {
       "id": "l10-graph",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "10 Deterministic graph routing",
       "content": "content/l10-graph.md",
       "objectives": [
@@ -509,6 +513,7 @@
     },
     {
       "id": "l11-multiagent",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "11 Multi-agent communication",
       "content": "content/l11-multiagent.md",
       "objectives": [
@@ -553,6 +558,7 @@
     },
     {
       "id": "l12-mcp",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "12 MCP server integration",
       "content": "content/l12-mcp.md",
       "objectives": [
@@ -604,6 +610,7 @@
     },
     {
       "id": "l13-approval",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "13 Human-in-the-loop workflows",
       "content": "content/l13-approval.md",
       "objectives": [
@@ -648,6 +655,7 @@
     },
     {
       "id": "l14-eval",
+      "execution": { "enabled": true, "usageEnabled": true },
       "title": "14 Agent debugging and evaluation",
       "content": "content/l14-eval.md",
       "objectives": [

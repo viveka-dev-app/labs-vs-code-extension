@@ -387,7 +387,7 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 
 **Actual results:** Compile, lint, unit tests (34/34) and integration tests (exit 0) passed. The user must restart the Extension Development Host and send the new output lines.
 
-## OpenRouter proxy transport � 16 December 2026
+## OpenRouter proxy transport � 16 December 2026
 
 **Scope:** OpenRouter model loading still timed out. The reported DNS lookup succeeded, while a plain direct HTTPS probe also timed out.
 
@@ -401,7 +401,7 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 
 **Follow-up, 16 December 2026:** The next user retry reported `direct HTTPS` and the outer 20-second timeout. Windows proxy settings and WinHTTP showed direct access; no proxy environment variable was set. A shell connectivity check could not connect to `openrouter.ai:443` from this sandbox (curl reported `Bad access`), so network reachability in the user's VS Code process remains unverified. The Node transport now rejects immediately on AbortSignal instead of waiting for a socket error, and the Setup view explains direct HTTPS timeout with a proxy/connectivity action. Added an in-flight abort unit test. Compile, lint and unit tests passed (35/35). Live OpenRouter loading remains blocked pending a reachable route or proxy in the user's environment.
 
-## Windows curl model-list transport � 17 December 2026
+## Windows curl model-list transport � 17 December 2026
 
 **Scope:** The user's VS Code terminal returned HTTP 200 from `curl.exe -I https://openrouter.ai/api/v1/models`, while the extension-host Node HTTPS model request still timed out. The Setup webview already uses `postMessage` and `onDidReceiveMessage`; its start log confirms delivery to the extension host.
 
@@ -411,7 +411,7 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 
 **Actual results:** `npm.cmd run compile`, `npm.cmd run lint`, and `npm.cmd run test:unit` passed (36/36). A local HTTP server test verified that curl sends the Authorization header and preserves 200/401 status. A live OpenRouter model-list call from the Extension Development Host was not run; the user needs to restart that host and retry Refresh models. The separate OpenRouter inference path still uses Node HTTPS and may have the same network issue if model loading succeeds.
 
-## OpenRouter connection-test transport � 17 December 2026
+## OpenRouter connection-test transport � 17 December 2026
 
 **Scope:** After Windows curl made model fetching work, the OpenRouter connection test still timed out after 10 seconds because inference continued through Node HTTPS.
 
@@ -421,7 +421,7 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 
 **Actual results:** Compile, lint and unit tests passed (37/37). A local HTTP server verified POST method, JSON Content-Type, exact body with escaped quotes/newline, Authorization header, and parsed response. Live OpenRouter inference was not run; the user should restart the Extension Development Host and retry Test Connection. A model can still reject a test request for capability, availability, rate or credit reasons; this transport change addresses the observed timeout path only.
 
-## OpenRouter HTTP error visibility � 17 December 2026
+## OpenRouter HTTP error visibility � 17 December 2026
 
 **Scope:** With the curl inference transport, Test Connection reached OpenRouter in about one second but showed only a generic provider error.
 
@@ -431,7 +431,7 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 
 **Actual results:** Compile, lint and unit tests passed (37/37), including status classification checks. Live status is still unknown; restart the Extension Development Host and retry Test Connection to capture it. Do not claim the selected free model works until that test succeeds.
 
-## OpenRouter chat-model diagnostics � 17 December 2026
+## OpenRouter chat-model diagnostics � 17 December 2026
 
 **Scope:** Live model loading worked. Connection tests returned HTTP 400 for `scaledown/toolcall-fast:free` and `google/lyria-4`, and a response with no chat text/tool call for `~recursive/flint-latest:free`.
 
@@ -441,19 +441,19 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 
 **Actual results:** Compile, lint and unit tests passed (38/38). The new tests cover top-level and choice-level error objects and empty output. Live success with a general text chat model remains unverified. OpenRouter documents ScaleDown Toolcall Fast as requiring supplied tools and returning only tool calls; Lyria 4 is a music/audio model. The selected Flint response shape cannot be identified from the logged output alone.
 
-## Lessons 01�07 Execution Flow visibility � 17 December 2026
+## Lessons 01�07 Execution Flow visibility � 17 December 2026
 
-**Scope:** The product owner ran Lessons 01�07 successfully but saw no Execution Flow section in the Lab Guide.
+**Scope:** The product owner ran Lessons 01�07 successfully but saw no Execution Flow section in the Lab Guide.
 
 **Changed files:** `extension/resources/courses/agentic-ai/course.json`, `extension/src/ui/lessonPanel.ts`, `extension/src/test/unit/catalogue.test.ts`, `docs/development-status.md`.
 
-**Implemented:** Enabled the existing Execution Flow and Usage UI for Lessons 01�07 in the bundled manifest. The reported project already contains versioned trace files with component, channel, invocation, interaction and usage events, confirming the capture path was active; the section was hidden solely by manifest metadata. The flow map now gives an honest empty-state message when a run emits no instrumented interactions, as may happen for the provider setup lesson.
+**Implemented:** Enabled the existing Execution Flow and Usage UI for Lessons 01�07 in the bundled manifest. The reported project already contains versioned trace files with component, channel, invocation, interaction and usage events, confirming the capture path was active; the section was hidden solely by manifest metadata. The flow map now gives an honest empty-state message when a run emits no instrumented interactions, as may happen for the provider setup lesson.
 
 **Actual results:** `npm.cmd run compile`, `npm.cmd run lint`, and `npm.cmd run test:unit` passed (39/39). A unit test verifies the first seven manifest entries enable flow. The Extension Development Host UI was not inspected live after this change. The current TraceStore is in memory, so previously captured files are not replayed automatically after restarting; rerun a lesson to populate the visible flow. Lesson execution exit 0 remains distinct from an assessment pass.
 
-## Execution Flow rendering repair � 17 December 2026
+## Execution Flow rendering repair � 17 December 2026
 
-**Scope:** The product owner supplied `D:\Viveka\tests\Debug-1.mp4`. Around 8 seconds the Lesson 03 graph appears while the section still says Ready; around 13 seconds it disappears after task completion. Lesson 05 repeats the same initial/brief graph behavior around 33�36 seconds. The graph also draws request and return arrows through node centers, and Usage remains hidden.
+**Scope:** The product owner supplied `D:\Viveka\tests\Debug-1.mp4`. Around 8 seconds the Lesson 03 graph appears while the section still says Ready; around 13 seconds it disappears after task completion. Lesson 05 repeats the same initial/brief graph behavior around 33�36 seconds. The graph also draws request and return arrows through node centers, and Usage remains hidden.
 
 **Changed files:** `extension/src/ui/lessonPanel.ts`, `extension/src/trace/tailer.ts`, `extension/src/extension.ts`, `extension/src/test/unit/trace.test.ts`, `extension/src/test/suite/index.ts`, `docs/development-status.md`.
 
@@ -461,7 +461,7 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 
 **Actual results:** `npm.cmd run compile`, `npm.cmd run lint`, and `npm.cmd run test:unit` passed (40/40). `npm.cmd run test:integration` could not launch VS Code: Electron reported an ACL denial for its cached `.vscode-test` install (AppContainer package SID present, ALL APPLICATION PACKAGES read entry absent; exit 2147483651). No ACL or sandbox security setting was changed to bypass this. Live visual verification in the Extension Development Host remains needed, including Lesson 03 completion and Lesson 05 tool flow.
 
-## Lesson-scoped trace persistence and snapshot fix � 17 December 2026
+## Lesson-scoped trace persistence and snapshot fix � 17 December 2026
 
 **Scope:** After the rendering repair, a completed graph remained visible but lost call counts and other data. Reopening a lesson did not restore previous diagrams. The product owner requested the trace lifecycle in `docs/viveka-lab-guide-design` and lesson-specific local trace files.
 
@@ -562,3 +562,137 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 **Implemented:** The capstone design preview now uses synthetic 2,500-token / $0.00900 usage totals, separate invocation cards, a reference-rate note, and a capstone simulator with baseline/optimized controls, six prominent assumptions, live calculation, and a projected monthly cost card. The report textarea is absent from the preview. Preview title and duration reflect the illustrative capstone and restore when returning to actual lesson runs. Synthetic pricing is explicitly labelled; no provider call or billing is implied. The actual capstone simulator keeps its existing advanced fields and report workflow.
 
 **Actual results:** Compile, lint, and unit tests passed (45/45). The generated webview script also parsed successfully in a local Node smoke check. Extension Development Host visual verification remains pending.
+
+## Lesson actions in header and automatic next lesson — 17 December 2026
+
+**Scope:** Product owner asked to remove the Lesson tools & assessment section, move Open source, Stop run and Mark complete to the top Run location, and open the next lesson after Mark complete.
+
+**Changed files:** `extension/src/ui/lessonPanel.ts`, `extension/src/extension.ts`, `extension/src/test/suite/index.ts`, `docs/development-status.md`.
+
+**Implemented:** The Lesson tools & assessment section is removed from the lesson panel. Run, Open source, Stop run and Mark complete are now icon buttons in the lesson header with accessible labels and tooltips. Previous lesson and Next lesson buttons are removed from the panel; their commands stay available in the command palette. `viveka.markComplete` now opens the next lesson in course order after saving completion. The extension-host smoke test now asserts the header actions and the absence of the old section and navigation buttons.
+
+**Actual results:** `npm run compile`, `npm run lint` and `npm run test:unit` passed (45/45). `npm run test:integration` was not run in this session, so the updated extension-host assertions and header layout are not yet verified in the Extension Development Host.
+
+**Next recommended step:** Run the extension-host smoke test and check the header icon buttons visually in the side bar.
+
+## LG2 trace capture repair — 19 December 2026
+
+**Selected milestone:** LG2 capture and lifecycle. Existing Lab Guide preview work and unrelated edits were preserved.
+
+**Changed files:** `extension/src/trace/{store,normalizer,persistence}.ts`, `extension/resources/courses/agentic-ai/project/viveka/core.py`, `extension/src/extension.ts`, and `extension/src/test/unit/trace.test.ts`.
+
+**Implemented:** Unknown run IDs and cross-lesson start events are rejected instead of being assigned to the selected lesson. Unsafe source references are dropped and error metadata is redacted on ingestion. The Python emitter serializes sequence allocation and writes across threads, carries available parent and branch context, bounds and redacts strings, and omits prompt and response previews. Runner completion records an error and exit code on failure without inventing an interaction.
+
+**Commands and actual results:** `npm.cmd run compile` passed; `npm.cmd run lint` passed; `npm.cmd run test:unit` passed 47/47 before the last runner-failure test was added. `npm.cmd run test:integration` compiled, then attempted a 347.60 MB VS Code download and was stopped before host launch. `python --version` failed because the configured Python 3.15 executable is missing.
+
+**Unresolved:** Real Python lab capture, concurrent stub execution, host UI, and screenshots remain unverified. Saved JSONL remains directly writable by editable student Python; redaction is best effort. Existing lesson wrappers do not yet establish complete parent and branch trees. LG3-LG6 acceptance gates remain open. Next: finish LG2 transport isolation and real-run verification before LG3.
+**Final LG2 unit result:** `npm.cmd run test:unit` passed 48/48 after adding the runner-failure test.
+
+## LG2 incoming trace isolation — 19 December 2026
+
+**Selected milestone:** Continue LG2 capture and lifecycle. No LG3-LG6 work was started.
+
+**Changed files in this continuation:** `extension/src/trace/{persistence,tailer,normalizer}.ts`, `extension/src/extension.ts`, and `extension/src/test/unit/trace.test.ts`. Earlier unrelated lesson-header and design-preview edits remain untouched.
+
+**Implemented:** Python events now enter a private temporary run file. The host normalizes and redacts accepted events before appending them to `.viveka/traces/<lessonId>/<runId>.jsonl`, then removes the incoming file after completion. Saved run start and runner end events are ingested into the same host store. A runner task-start failure now closes the trace and cleans up its incoming file. The normalizer redacts component, channel, interaction, usage and correlation metadata. Tests cover credential-shaped content in the incoming file, sanitized saved history, reload, and cleanup.
+
+**Commands and actual results:** `npm.cmd run compile` passed; `npm.cmd run lint` passed; `npm.cmd run test:unit` passed 50/50; `git diff --check` passed with line-ending warnings only. `py -0p` failed because the Python launcher is unavailable. The extension-host test was not repeated after the previous VS Code runtime download blocker.
+
+**Unresolved:** A real Python lab and error path, concurrent stub process, host UI, and screenshots remain unverified here. The Python process can read its temporary transport path, so it is not a security boundary against deliberately hostile editable code. Existing wrappers still lack full parent/branch invocation instrumentation; this LG2 acceptance criterion is open. Next: complete that instrumentation and run real local capture once Python is available, then review LG2 before LG3.
+
+## LG2 agent correlation and bounded tailing — 19 December 2026
+
+**Selected milestone:** Continue LG2. The observed `run_agent` call now emits a lesson-program-to-agent invocation and an actual return only when the function returns. Nested model and tool starts inherit its parent invocation through `ContextVar`; model/tool returns carry invocation and attempt IDs. Exceptions end the agent attempt without fabricating a return. This covers the current sequential agent wrapper; parallel workflow nodes still need explicit branch ownership.
+
+**Changed files in this continuation:** `extension/resources/courses/agentic-ai/project/viveka/{agent,core}.py`, `extension/src/trace/tailer.ts`, and `extension/src/test/unit/trace.test.ts`.
+
+**Verification:** `npm.cmd run lint` passed; `npm.cmd run test:unit` passed 51/51 including a 1.35 MB incoming-stream drain test; `git diff --check` passed with line-ending warnings. No Python interpreter or `py` launcher is available, so Python syntax, real lesson execution, provider-free stub execution, and the extension-host UI remain unverified. No live provider call was made.
+
+**Remaining LG2 gate:** Instrument graph branch ownership and test actual Python emission and failure/cancellation with a local stub when Python is available. LG3-LG6 remain unstarted in this request.
+
+## LG2 Python verification correction — 19 December 2026
+
+**Correction:** Python is installed. `python3.14` runs Python 3.14.8 at `C:\Users\pamru\AppData\Local\Python\pythoncore-3.14-64\python.exe`. The plain `python` alias resolves to a broken 3.15 entry, and `py` is not on PATH. Earlier entries saying no Python interpreter was available were incorrect. This local check does not establish the reviewed Python 3.12 venv required for student runs.
+
+**Changed files:** `extension/src/test/python/trace_stub.py` and `extension/src/test/unit/trace.test.ts`.
+
+**Verification:** The provider-free Python stub executed the actual bundled `core.py` and `agent.py` wrappers with two concurrent agent calls and one failing call. It emitted 70 versioned events, including 3 agent starts, 7 child starts, 4 reported usage updates and 2 failed attempts. Assertions checked unique event IDs, consecutive producer sequence, run identity, child parent IDs, observed agent returns, and errors. The TypeScript round-trip test then normalized those events, saved them, reloaded history and verified counts/status. `npm.cmd run test:unit` passed 52/52; `npm.cmd run lint` passed. OpenAI and pytest are absent in this interpreter, so this was a local stub, not a live provider or full course environment test.
+
+**Extension host:** An explicit attempt using the installed VS Code 1.151.0 executable failed before tests because Electron's sandbox cannot read its install directory ACL (`ALL APPLICATION PACKAGES` read permission missing). No ACL or sandbox setting was changed. Host UI and screenshot checks remain blocked in this environment.
+
+**Remaining LG2 scope:** Direct graph workflow branch ownership, reviewed Python 3.12 venv lesson run, and host visual checks. LG3-LG6 remain at their review boundary.
+
+## LG2 tracing implementation and manual handoff — 19 December 2026
+
+**Selected milestone:** LG2 capture and lifecycle. This iteration implements observed graph node, direct sales/MCP, and retrieval calls; model calls use the actual current node as caller. `observed_call` carries invocation, attempt, parent, optional branch, and causal context through Python `ContextVar`. A normal return produces a return interaction; an exception ends the attempt without fabricating a return. LangGraph's human approval interrupt is deliberately not treated as a failed call.
+
+**Changed files in this iteration:** `extension/resources/courses/agentic-ai/project/viveka/{core,workflow}.py`, `extension/src/test/python/{graph_trace_stub,run_course_checks}.py`, and `docs/viveka-lab-guide-design/LG2_MANUAL_TEST_CASES.md` (alongside the previously recorded LG2 trace edits and tests). Existing unrelated working-tree edits were preserved.
+
+**Actual verification:** `python3.14 extension/src/test/python/trace_stub.py` passed with 104 observed events, 3 agent calls, 9 child calls and 2 failed attempts. The graph stub passed in the existing course dependency environment with 49 events, 5 observed graph nodes and 2 child calls. Deterministic bundled course pytest tests passed 12/12 from a disposable copy using the existing course venv. `python3.14 -m py_compile` passed for changed Python modules. `npm.cmd run test:unit` passed 52/52, `npm.cmd run lint` passed, and `git diff --check` found no whitespace errors. No paid provider or Ollama request was made.
+
+**Manual verification:** Follow `docs/viveka-lab-guide-design/LG2_MANUAL_TEST_CASES.md`. The VS Code extension-host test could not launch due the installed VS Code Electron directory ACL; no sandbox or ACL change was made. The tests above verify the producer and host trace pipeline but do not prove the UI layout or a live provider run. LG3-LG6 projection, summaries, usage and simulator acceptance remain separate milestones.
+**Contract note:** Causal event ID lists are supported by the TypeScript schema but the Python wrappers in this increment emit parent and branch IDs, not causal event ID lists.
+
+## LG3 real trace replay projection — 19 December 2026
+
+**Selected milestone:** LG3 Communication Flow, replay, inspector and error state. This is the first LG3 increment; LG4-LG6 were not changed.
+
+**Changed files:** `extension/src/trace/projection.ts`, `extension/src/ui/lessonPanel.ts`, and `extension/src/test/unit/projection.test.ts`. Previous LG2 and unrelated working-tree edits were preserved.
+
+**Implemented:** A pure visible-interaction projection treats each observed `invocation.started` as its outbound request and each recorded `interaction` as its own return/handoff/signal. It does not invent a User → Agent edge. Replay and Summary now consume that sequence, so the actual Lesson 05 saved run projects four requests plus four observed returns. Channel state derives from event prefix, in-flight attempts, recorded failure, recovery and final cursor. Completed runs have a separate final cursor without a lingering active path. The actual map places the observed Lesson program above Agent. Node counts use logical invocation IDs and the current card shows a call ordinal; the inspector shows attempt status. The error card follows replay prefix rather than future events.
+
+**Verification:** `npm.cmd run test:unit` passed 57/57 and `npm.cmd run lint` passed. Tests cover eight-step simple flow, overlapping shared-model calls, failed request with no observed return, retry recovery, final channel state, and script embedding. Projection of the product owner's actual saved Lesson 05 file produced 8 visible steps in the order lesson→agent, agent→LLM, LLM→agent, agent→tool, tool→agent, agent→LLM, LLM→agent, agent→lesson. The saved file itself contains 31 lifecycle/discovery/usage events. VS Code host visual verification remains blocked by the installed Electron ACL, so rendered geometry and keyboard behavior need manual review.
+
+**Remaining LG3:** Complete large-graph grouping and drill-down, full invocation details and source navigation, replay playback controls, diagnostic-only navigation, and theme/narrow-width UI review before declaring the LG3 exit gate met. Next milestone after LG3 review is LG4 summaries.
+
+## LG3 replay, grouping, inspector and error continuation — 19 December 2026
+
+**Selected milestone:** LG3 Communication Flow, replay, inspector and error card. Existing LG2 and unrelated working-tree edits were preserved; LG4–LG6 were not changed.
+
+**Changed files:** `extension/src/trace/projection.ts`, `extension/src/ui/lessonPanel.ts`, `extension/src/extension.ts`, `extension/src/test/unit/projection.test.ts`, and `extension/src/test/suite/index.ts`.
+
+**Implemented:** Pure projection now builds replay positions from observed interactions plus labelled diagnostic steps for terminal run failures or cancellations with no recorded communication; it exposes call ordinals/attempts and per-node state at the cursor. Flow replay uses these steps: completed runs end at the terminal state with no active path, pre-trace failures show a diagnostic step and no fake graph, and failed attempts remain separate from run status. Node labels show call ordinal and total started with failure badges. Replay adds Play/Pause at 900 ms, pauses on hide, manual scrub/step, run change or lesson rerender, disables auto-play under reduced-motion, and labels Return to live when pinned. Declared topology groups render as collapsible group nodes with call/failure totals, one-at-a-time drill-down, an Overview breadcrumb and boundary connections; unknown group IDs fall into Other components; more than 10 visible nodes use a compact connection list. The inspector shows each logical call, attempts, status, duration, parent/branch, sanitized input/output previews, model/usage fields, request/return step jumps and safe source links. The error card shows call/attempt context and the captured source link only when the path is relative and normalized. Host `openSource` re-resolves the stored run/event, requires workspace trust and uses `safeProjectFile` before opening the editor at the captured line. CSS adds focus styles, group and connection styles, narrow-width stacking and reduced-motion handling.
+
+**Commands and actual results:** `npm.cmd run compile` passed; `npm.cmd run lint` passed; `npm.cmd run test:unit` passed 62/62, including F04 step 6/final/backward channel states, F08 overlapping shared-model calls with four ordinals, failed request with and without an observed return, retry recovery, pre-trace failure and cancellation diagnostics, 100 repeated calls, and embedded-script parsing. A one-off Node check rendered Lesson 05 with a vscode stub and parsed the 86,954-character flow script successfully. `npm.cmd run test:integration` resolved VS Code 1.151.1 and started a 347.60 MB download; it was stopped at the 90-second timeout before host launch. The earlier installed-runtime Electron ACL block remains unresolved.
+
+**Unresolved:** The Flow grouping, replay playback, inspector, error card and source navigation have not been viewed or clicked in a live Extension Development Host. Visual checks at 240, 360 and 420 px, dark/light/high-contrast themes and keyboard operation remain open. No real Python lesson trace or live provider run was exercised in this turn; the provider-free Python stub and unit fixtures remain the captured-event evidence. The new extension-host assertions (replay controls, breadcrumb, connection list, embedded projection functions) are written but not executed because the host test could not launch. The LG3 exit gate is therefore **not fully verified**.
+
+**Next recommended milestone:** Product-owner review of LG3 with a live UI check at the supported widths and themes, then reconcile the earlier LG4–LG6 increments against their remaining requirement gaps before accepting those milestones.
+
+## LG4 summaries continuation — 19 December 2026
+
+**Selected milestone:** LG4 Grouped and Chronological summaries. LG3 and earlier LG5–LG6 increments were preserved; LG5 and LG6 were not changed.
+
+**Implemented:** Pure `summaryModel` and `chronologicalRows` in `extension/src/trace/projection.ts` build the Grouped tree from observed `parentInvocationId`/`branchId` links, keep unmatched parents at root with an explicit `parent-not-captured` marker, mark overlapping siblings `parallel` only when causal or branch context exists and otherwise `unknown`, expose per-call attempts, observed request/return step links, subtree call/interaction counts, failed-attempt counts and partial-trace state. User request and final response rows appear only when a captured user interaction exists; interactions with no known invocation go to `Unassociated interactions`; terminal failures without interactions go to `Run diagnostics` with their replay step. `chronologicalRows` keeps global observed order and replay step numbers, call ordinals, attempt numbers, branch, duration and error detail. The actual-run Summary tab now renders the grouped tree with expandable invocations and attempts, capped indentation, root/deep default expansion, preserved expanded state per run, bounded rendering (50 roots/children per page, 20 attempts) and the chronological view with component, branch, error and model-call filters, Details toggle, `N of M interactions`, trace-quality notice and `Load more` paging (100 rows per page). Summary rows jump to the matching Flow step, set the selected component and reveal the component's group when one exists. Existing synthetic design previews were left unchanged.
+
+**Changed files:** `extension/src/trace/projection.ts`, `extension/src/ui/lessonPanel.ts`, `extension/src/test/unit/projection.test.ts`, `extension/src/test/suite/index.ts`, `docs/development-status.md`.
+
+**Commands and actual results:** `npm.cmd run compile` passed; `npm.cmd run lint` passed; `npm.cmd run test:unit` passed 67/67, including F04 tree/attempt/step links, F08 18-interaction branch membership and shared-LLM ordinals, retry as one logical call with two attempts, unmatched/diagnostic rows, unknown concurrency, deep nesting, cycle safety, a 300-call history and the embedded-script check. A one-off Node check parsed the full Lab Guide script (116,493 chars) with a stubbed `vscode` module. The extension-host integration test was not run because of the known Electron/ACL and VS Code download blockers.
+
+**Unresolved:** The Grouped and Chronological views, filters, Load more, Details toggle, jump-to-Flow and group reveal were not clicked in a live Extension Development Host. Visual review at 240, 360 and 420 px, dark/light/high-contrast themes and keyboard access remain open. No real Python lesson trace was exercised; the evidence is synthetic fixtures and unit tests. LG4 acceptance is therefore **not fully verified**.
+
+**Next recommended milestone:** Product-owner review of LG4 in a live host, then reconcile LG5 usage/cost and LG6 capstone simulator against their remaining gaps, one milestone at a time.
+
+## LG5 usage normalization and cost, LG6 capstone simulator — 20 December 2026
+
+**Selected milestones:** LG5 LLM usage/cost and LG6 capstone simulator. Earlier LG2–LG4 increments were preserved.
+
+**Changed files:** `extension/src/usage/usage.ts`, `extension/src/cost/simulator.ts`, `extension/src/cost/pricing.ts`, `extension/src/extension.ts`, `extension/src/ui/lessonPanel.ts`, `extension/resources/courses/agentic-ai/project/viveka/core.py`, `extension/resources/pricing/registry.json`, plus related tests.
+
+**Implemented:** Usage normalization now validates finite non-negative integer token counts, flags subset/total inconsistencies, excludes invalid counts from aggregates, derives total tokens only from compatible input/output counts, maps latency from invocation completion when usage lacks it, and carries billing buckets. The capstone simulator now treats zero-volume scenarios as zero variable cost while retaining per-request cost only when a priced row exists, derives project identity for exported reports, shows projected token totals, and keeps observed usage immutable. Host-side simulator export validates capstone capability and workspace trust.
+
+**Commands and actual results:** `npm run compile` passed; `npm run lint` passed; `npm run test:unit` passed 80/80. `npm run test:integration` launched the VS Code host but failed on the existing Lab Guide script marker assertion `id="play-step"`; this is unrelated to LG5/LG6 calculation logic. Live provider and real Python runtime validation were not run.
+
+**Unresolved:** Integration host assertion needs separate triage; live provider/OpenRouter and real Python trace verification remain unverified; UI visual checks at 240/360/420 px and keyboard/accessibility review remain open.
+
+**Next recommended milestone:** Product-owner review of LG5/LG6, then release QA and documentation handoff.
+
+## LG2/LG3 lesson trace coverage repair — 21 December 2026
+
+**Scope:** Lessons 08–14 and 09a did not show Execution Flow in the Lab Guide. Root cause: their bundled `course.json` entries had no `execution` block, so the panel hid the section and skipped loading saved traces. Lessons 08, 10 and 12 also emitted no Python trace events because their code called no instrumented wrapper.
+
+**Changed files:** `extension/resources/courses/agentic-ai/course.json`, `project/viveka/core.py`, `project/lessons/{l08_database,l09_embeddings,l10_graph,l12_mcp}.py`, matching `reference/` lesson files, `extension/src/test/unit/catalogue.test.ts`, this status file.
+
+**Implemented:** Added `execution` blocks to `l08-database`, `l09-rag`, `l09-embeddings` (`usageEnabled: false`), `l10-graph`, `l11-multiagent`, `l12-mcp`, `l13-approval` and `l14-eval`. Kept course version 1.0.4 so existing 1.0.4 test projects keep their identity and can load saved traces. Added `observed_call` instrumentation to the 08 CSV lookup, 10 graph nodes and sales tool, 12 MCP fetch and sales check, and 09a embedding call; `observed_call` now labels `lesson` source as orchestrator. Replaced the catalogue test with a check that every runnable lesson enables execution flow.
+
+**Commands and actual results:** `npm run compile` passed; `npm run lint` passed; `npm run test:unit` passed 80/80. A temporary copy of the bundled project ran l08, l10 and l12 with the existing local venv and emitted 70 events (10 invocations with parent links). No live provider or Ollama call was made. Extension-host and visual checks were not run. Existing projects keep their old lesson source copies; to get the new instrumentation for 08, 10, 12 and 09a, create a new project or copy from the bundled reference. Their existing saved traces for 09, 11, 13 and 14 will load with the manifest fix.

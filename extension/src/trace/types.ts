@@ -70,6 +70,7 @@ export interface ErrorInfo {
 export interface Usage {
   provider: string;
   model: string;
+  requestedModel?: string;
   requestId?: string;
   inputTokens: number | null;
   outputTokens: number | null;

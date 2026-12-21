@@ -1,6 +1,7 @@
 import json
 import uuid
-from viveka.core import chat, trace, _emit
+import time
+from viveka.core import chat, trace, _emit, _safe_text, TRACE_INVOCATION
 from viveka.sales import SalesArgs, get_sales
 
 TOOLS = [{'type': 'function', 'function': {
@@ -10,6 +11,36 @@ TOOLS = [{'type': 'function', 'function': {
 
 
 def run_agent(question, llm=chat, max_rounds=4):
+    """Observe the actual local agent call and parent its model/tool calls."""
+    invocation_id, attempt_id = str(uuid.uuid4()), str(uuid.uuid4())
+    _emit('component.discovered', component={'id':'lesson','kind':'orchestrator','label':'Lesson program'})
+    _emit('component.discovered', component={'id':'agent','kind':'agent','label':'Agent'})
+    _emit('channel.discovered', channel={'id':'lesson->agent','sourceId':'lesson','targetId':'agent','kind':'request','label':'Run agent'})
+    _emit('channel.discovered', channel={'id':'agent->lesson','sourceId':'agent','targetId':'lesson','kind':'return','label':'Agent result'})
+    _emit('invocation.started', invocationId=invocation_id, attemptId=attempt_id,
+          sourceId='lesson', targetId='agent', channelId='lesson->agent',
+          operation='run_agent', attemptNumber=1)
+    started = time.monotonic()
+    token = TRACE_INVOCATION.set(invocation_id)
+    try:
+        result = _run_agent(question, llm, max_rounds)
+        _emit('interaction', sourceId='agent', targetId='lesson', channelId='agent->lesson',
+              kind='return', label='Agent result', outcome='ok', invocationId=invocation_id,
+              attemptId=attempt_id)
+        _emit('invocation.ended', invocationId=invocation_id, attemptId=attempt_id,
+              status='succeeded', durationMs=round(1000 * (time.monotonic() - started)))
+        return result
+    except Exception as exc:
+        _emit('invocation.ended', invocationId=invocation_id, attemptId=attempt_id,
+              status='failed', durationMs=round(1000 * (time.monotonic() - started)),
+              error={'category':'runtime','type':type(exc).__name__,
+                     'message':_safe_text(exc),'origin':'runtime'})
+        raise
+    finally:
+        TRACE_INVOCATION.reset(token)
+
+
+def _run_agent(question, llm, max_rounds):
     messages = [
         {'role': 'system', 'content': 'Use get_sales before answering any '
          'sales question. Never invent numbers. Ask for region if missing.'},
@@ -40,14 +71,16 @@ def run_agent(question, llm=chat, max_rounds=4):
                 result = get_sales(args.region)
                 trace('tool', name='get_sales', status='ok', region=args.region)
                 _emit('interaction', sourceId='tool:get_sales', targetId='agent', channelId='tool->agent',
-                      kind='return', label='Sales records', outcome='ok')
+                      kind='return', label='Sales records', outcome='ok',
+                      invocationId=tool_invocation, attemptId=tool_attempt)
                 _emit('invocation.ended', invocationId=tool_invocation, attemptId=tool_attempt,
                       status='succeeded', durationMs=0)
             except (ValueError, TypeError) as exc:
                 result = {'error': type(exc).__name__}
                 trace('tool', name=call.function.name, status='error')
                 _emit('interaction', sourceId='tool:get_sales', targetId='agent', channelId='tool->agent',
-                      kind='return', label='Sales error', outcome='error')
+                      kind='return', label='Sales error', outcome='error',
+                      invocationId=tool_invocation, attemptId=tool_attempt)
                 _emit('invocation.ended', invocationId=tool_invocation, attemptId=tool_attempt,
                       status='failed', durationMs=0,
                       error={'category':'runtime','type':type(exc).__name__,'message':str(exc),'origin':'runtime'})

@@ -48,15 +48,11 @@ export class TraceStore {
     if (this.seen.has(key)) {
       return { accepted: false, duplicate: true, revision: this.runRevision.get(runId) ?? 0, storeRevision: this.storeRevision, warnings };
     }
-    let run = this.runs.get(runId);
-    if (!run) {
-      // create a minimal run record if event arrives first
-      run = this.startRun(runId, event.type === 'run.started' ? (event as { lessonKey?: string }).lessonKey ?? (this.lessonKey ?? '') : (this.lessonKey ?? ''), event.timestampMs);
-      warnings.push('run record created from event');
-    }
+    const run = this.runs.get(runId);
+    if (!run) { warnings.push('unknown runId'); return { accepted: false, duplicate: false, revision: 0, storeRevision: this.storeRevision, warnings }; }
+    if (event.type === 'run.started' && event.lessonKey !== run.lessonKey) { warnings.push('lessonKey mismatch'); return { accepted: false, duplicate: false, revision: this.runRevision.get(runId) ?? 0, storeRevision: this.storeRevision, warnings }; }
     // update run status on lifecycle events
     if (event.type === 'run.started') {
-      run.lessonKey = (event as { lessonKey?: string }).lessonKey ?? run.lessonKey;
       run.status = 'running';
       run.traceQuality = 'full';
     }
@@ -138,6 +134,20 @@ export class TraceStore {
       runs: Object.fromEntries([...this.runs.entries()].map(([k, v]) => [k, { ...v }])),
       revision: this.storeRevision,
     };
+  }
+
+  clearLesson(lessonKey?: string): void {
+    if (!lessonKey) { this.clear(); return; }
+    for (const [runId, run] of [...this.runs.entries()]) {
+      if (run.lessonKey !== lessonKey) continue;
+      this.runs.delete(runId);
+      this.events.delete(runId);
+      this.runRevision.delete(runId);
+      this.omitted.delete(runId);
+      for (const key of [...this.seen]) if (key.startsWith(`${runId}:`)) this.seen.delete(key);
+      if (this.selectedRunId === runId) this.selectedRunId = this.listRuns(lessonKey)[0];
+    }
+    this.storeRevision++;
   }
 
   clear(): void {

@@ -1,0 +1,37 @@
+# Prompt: Connect the approved Lab Guide to real traces
+
+Use this prompt when I am ready to replace the synthetic Lab Guide previews with trace data captured from real local lesson runs. This request explicitly selects **LG2–LG6** of `Viveka_Labs_Lab_Guide_Requirements.md`, in order. Follow `AGENTS.md`: inspect the current repository first, implement and verify one complete milestone at a time, update `docs/development-status.md`, and stop at each milestone boundary for my review. Do not treat the preview screenshots or fixture values as proof of live instrumentation.
+
+## Goal
+
+Make actual, instrumented lesson runs drive the Flow map, replay, inspector, grouped and chronological summaries, errors, usage, and capstone simulator that I approved through the design previews. The same canonical, lesson-scoped run trace must power every view. Preserve the synthetic Design preview selector as an explicitly labeled UI review aid, separate from saved runs, progress, assessment, and provider usage.
+
+## Read first
+
+1. `AGENTS.md`, `docs/IMPLEMENTATION.md`, this directory's `Viveka_Labs_Lab_Guide_Requirements.md`, `README.md`, and mockups `03-flow-replay.png` through `10-capstone-simulator.png` (plus ready/live/narrow/light reference screens).
+2. Existing code, especially `extension/src/trace/{types,normalizer,store,tailer,persistence}.ts`, `extension/src/ui/{lessonPanel,previewTraces}.ts`, `extension/src/usage/usage.ts`, `extension/src/cost/pricing.ts`, `extension/src/extension.ts`, the Python instrumentation under `extension/resources/courses/agentic-ai/project/viveka/`, and their tests.
+3. The current working tree and `docs/development-status.md`. Preserve unrelated edits. Reconcile this prompt with the current code rather than assuming file paths or behavior stayed fixed.
+
+## Required implementation
+
+- **LG2, capture and lifecycle:** Give every actual run and event stable IDs, versioned schema, producer order, timestamps, lesson identity, and safe local persistence. Instrument only observed component/channel discovery, invocation starts, returns, attempt endings, errors, and provider-reported usage. Carry invocation, attempt, parent, branch, and causal context across nested and concurrent Python calls. Capture runner failure/cancel/timeout even when Python emits no interaction. Keep stdout/stderr available in the native terminal. Do not create a User → Agent message, return edge, source line, or branch that was not observed.
+- **LG3, projection and Flow:** Derive request and return channel states at each replay position from the canonical ordered events. Match the approved simple 8-interaction and multi-agent 18-interaction behaviors when an *actual instrumented scenario* emits equivalent events: distinct solid requests and dashed returns, green prior paths, blue current path, grey pending paths, red failed paths, stable nodes, call ordinals, a single shared LLM node, and a final state without a lingering blue path. Keep real run status separate from an individual failed attempt. Make replay, scrubber, selected invocation, error card, and inspector reflect the selected run and step.
+- **LG4, summaries:** Build Grouped from actual parent invocation/branch relationships, with an explicit fallback for missing relationships. Show user request and final response only when captured. Preserve parallel branches, nested model/tool calls, retries, and observed request/return links. Chronological must retain global observed order and step numbers and jump to the corresponding Flow state. Support long histories without unbounded DOM growth.
+- **LG5, usage:** Normalize reported usage per attempt and revision; do not sum cumulative updates twice. Show totals, coverage, per-call/model breakdown, missing fields, reasoning/cache subsets, and cost provenance honestly. Price each reported model attempt with a versioned, sourced pricing registry; unknown rates display unavailable. Never treat the synthetic `$0.00900` preview or `$16,200` scenario as a live invoice or current provider rate.
+- **LG6, capstone:** Gate simulator access by explicit capstone capability, not lesson title. Distinguish immutable observed lab usage from editable production assumptions and projected cost. Keep baseline/optimized comparison and export accurate, finite, and clearly labeled. Normal lessons must not expose the simulator. Preserve existing course content, execution consent, Workspace Trust, local-first storage, and student work.
+
+## Instrumentation and data rules
+
+- Treat `extension/src/ui/previewTraces.ts` and mockups as **synthetic acceptance fixtures**, not a format to copy blindly into production. The UI fixture may simplify lifecycle events or use illustrative prices. Real requests should follow the contract in §5: `invocation.started` represents its outbound request; do not also emit a duplicate request `interaction`. A return is visited only when an actual return/error interaction is recorded. If the current UI needs a normalized visible-interaction projection that combines starts and interactions, implement and test it explicitly.
+- Keep normalized events and pure projection/cost logic outside VS Code and DOM dependencies. Validate and redact on ingestion and before persistence/webview delivery; never include keys or raw prompts in URLs, logs, or webview state. Preserve preview truncation/redaction indicators and unknown or partial trace quality.
+- Maintain run/lesson/workspace isolation through restarts, selection changes, hidden panels, and late events. Use host-owned revisioned snapshots/batches and resync after gaps. Do not pass synthetic preview events into the canonical store or `.viveka/traces/`.
+- Use a local, instrumented stub/model path for automated integration. Default CI must not require OpenRouter credits or Ollama. Live provider verification, if desired, requires my existing explicit authorization and must be reported separately.
+
+## Verification and handoff
+
+1. Add meaningful success and failure tests for the requirement fixtures and acceptance tests AT-05–AT-29 where relevant. At minimum cover simple LLM/tool flow, shared-model interleaving, failed tool with and without observed return, retry recovery, pre-trace runner failure, cancellation, duplicate/late usage, missing pricing, persistence/reload, stale selection, malicious data, and capstone gating.
+2. Run compile, lint, unit tests, and the extension-host integration test when available. Compare real captured files, normalized store state, and UI output for at least one actual simple lab and one error path; use the local instrumented stub for concurrent multi-agent coverage if no suitable real lab exists. Report any Electron/ACL or environment blocker rather than claiming those tests passed.
+3. Review the real UI at 240, 360, and 420 px and against mockups 03–10, including dark/light/high-contrast and keyboard access. Capture implementation screenshots for my review when the host can launch.
+4. Update `docs/development-status.md` after each LG milestone with date, changed files, commands and actual results, unresolved issues, and next milestone. Record consequential accepted deviations in `docs/adr/`. At the LG2–LG6 boundary, give a concise handoff with how to run, verified behavior, limits of instrumentation, and manual checks still needed.
+
+Do not add backend, WebApp, hosted gateway, Agent Inspector, billing, telemetry, or cloud execution. Do not publish, deploy, buy API credits, or overwrite student work.

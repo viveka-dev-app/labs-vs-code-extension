@@ -55,5 +55,6 @@ test('capstone preview usage is labelled synthetic and uses reference totals', (
   const summary = previewTraces.capstone.usageSummary;
   assert.equal(summary.totalTokens, 2500);
   assert.equal(summary.attemptsWithUsage, 2);
-  assert.equal(summary.byModel['preview/model'].costUsd, 0.009);
+  assert.equal(summary.totalCostUsd, 0.009);
+  assert.equal(summary.byModel['preview/model'].knownCostUsd, 0.009);
 });

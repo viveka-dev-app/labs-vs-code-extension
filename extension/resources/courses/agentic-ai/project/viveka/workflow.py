@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import interrupt, Command
-from viveka.core import ART, chat, trace
+from viveka.core import ART, chat, trace, observed_call, TRACE_COMPONENT
 from viveka.plan import make_plan
 from viveka.sales import get_sales, REGIONS
 from viveka.retrieval import retrieve
@@ -51,16 +51,19 @@ def build_graph(llm=chat, use_mcp=False):
     def analyst(s):
         if use_mcp:
             from viveka.mcp_client import fetch_sales
-            facts = asyncio.run(fetch_sales(s['region']))
+            with observed_call(TRACE_COMPONENT.get(), 'mcp:sales', 'fetch_sales', 'mcp_client'):
+                facts = asyncio.run(fetch_sales(s['region']))
         else:
-            facts = get_sales(s['region'])
+            with observed_call(TRACE_COMPONENT.get(), 'tool:get_sales', 'get_sales', 'tool'):
+                facts = get_sales(s['region'])
         trace('node', name='analyst', run_id=s['run_id'])
         return {'facts': facts}
 
     def researcher(s):
         query = ('sales review revenue below target corrective action'
                  if s['facts']['months_below_target'] else 'report publication human review')
-        policies = retrieve(query)
+        with observed_call(TRACE_COMPONENT.get(), 'retriever:policy', 'retrieve policy', 'retriever'):
+            policies = retrieve(query)
         trace('node', name='researcher', run_id=s['run_id'])
         return {'policies': policies}
 
@@ -96,9 +99,19 @@ def build_graph(llm=chat, use_mcp=False):
         trace('publish', run_id=s['run_id'])
         return {'report_path': str(path)}
 
+    def traced_node(fn):
+        def wrapped(s):
+            # LangGraph implements human approval by interrupting this node;
+            # a pause is not a failed invocation or an observed return.
+            if fn.__name__ == 'approve':
+                return fn(s)
+            with observed_call('workflow', f'node:{fn.__name__}', fn.__name__, 'agent'):
+                return fn(s)
+        return wrapped
+
     g = StateGraph(State)
     for fn in (planner, analyst, researcher, writer, reviewer, approve, publish):
-        g.add_node(fn.__name__, fn)
+        g.add_node(fn.__name__, traced_node(fn))
     g.add_edge(START, 'planner')
     for a,b in [('planner','analyst'),('analyst','researcher'),
                 ('researcher','writer'),('writer','reviewer')]:

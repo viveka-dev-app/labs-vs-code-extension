@@ -1,18 +1,119 @@
 {
-  "registryVersion": "2026-12-16-fixture",
+  "registryVersion": "2026-12-20-openrouter-snapshot",
   "currency": "USD",
+  "asOf": "2026-12-20",
+  "sourceUrl": "https://openrouter.ai/api/v1/models",
+  "notes": "Reference pricing snapshot for exact provider/model/tier/modality matching only. Not a live quote or invoice. Free-tier entries reflect provider availability on the snapshot date.",
   "entries": [
     {
-      "provider": "fixture",
-      "modelId": "fixture-model",
+      "provider": "openrouter",
+      "modelId": "openai/gpt-4o-mini",
       "tier": "standard",
       "modality": "text",
       "currency": "USD",
-      "asOf": "2026-12-16",
-      "sourceUrl": "https://example.com/fixture-pricing",
-      "registryVersion": "2026-12-16-fixture",
-      "fixture": true,
-      "usdPerMillion": { "input": 2, "output": 10, "cachedRead": 0.2, "cacheWrite": 0 }
+      "asOf": "2026-12-20",
+      "sourceUrl": "https://openrouter.ai/openai/gpt-4o-mini",
+      "registryVersion": "2026-12-20-openrouter-snapshot",
+      "usdPerMillion": { "input": 0.15, "output": 0.60, "cachedRead": 0.075 }
+    },
+    {
+      "provider": "openrouter",
+      "modelId": "openai/gpt-4o",
+      "tier": "standard",
+      "modality": "text",
+      "currency": "USD",
+      "asOf": "2026-12-20",
+      "sourceUrl": "https://openrouter.ai/openai/gpt-4o",
+      "registryVersion": "2026-12-20-openrouter-snapshot",
+      "usdPerMillion": { "input": 2.5, "output": 10, "cachedRead": 1.25 }
+    },
+    {
+      "provider": "openrouter",
+      "modelId": "openai/gpt-4.1-mini",
+      "tier": "standard",
+      "modality": "text",
+      "currency": "USD",
+      "asOf": "2026-12-20",
+      "sourceUrl": "https://openrouter.ai/openai/gpt-4.1-mini",
+      "registryVersion": "2026-12-20-openrouter-snapshot",
+      "usdPerMillion": { "input": 0.4, "output": 1.6, "cachedRead": 0.1 }
+    },
+    {
+      "provider": "openrouter",
+      "modelId": "openai/gpt-4.1",
+      "tier": "standard",
+      "modality": "text",
+      "currency": "USD",
+      "asOf": "2026-12-20",
+      "sourceUrl": "https://openrouter.ai/openai/gpt-4.1",
+      "registryVersion": "2026-12-20-openrouter-snapshot",
+      "usdPerMillion": { "input": 2, "output": 8, "cachedRead": 0.5 }
+    },
+    {
+      "provider": "openrouter",
+      "modelId": "openai/gpt-5-mini",
+      "tier": "standard",
+      "modality": "text",
+      "currency": "USD",
+      "asOf": "2026-12-20",
+      "sourceUrl": "https://openrouter.ai/openai/gpt-5-mini",
+      "registryVersion": "2026-12-20-openrouter-snapshot",
+      "usdPerMillion": { "input": 0.25, "output": 2, "cachedRead": 0.03 }
+    },
+    {
+      "provider": "openrouter",
+      "modelId": "openai/gpt-5-nano",
+      "tier": "standard",
+      "modality": "text",
+      "currency": "USD",
+      "asOf": "2026-12-20",
+      "sourceUrl": "https://openrouter.ai/openai/gpt-5-nano",
+      "registryVersion": "2026-12-20-openrouter-snapshot",
+      "usdPerMillion": { "input": 0.05, "output": 0.4, "cachedRead": 0.01 }
+    },
+    {
+      "provider": "openrouter",
+      "modelId": "anthropic/claude-haiku-4.5",
+      "tier": "standard",
+      "modality": "text",
+      "currency": "USD",
+      "asOf": "2026-12-20",
+      "sourceUrl": "https://openrouter.ai/anthropic/claude-haiku-4.5",
+      "registryVersion": "2026-12-20-openrouter-snapshot",
+      "usdPerMillion": { "input": 1, "output": 5, "cachedRead": 0.1, "cacheWrite": 1.25 }
+    },
+    {
+      "provider": "openrouter",
+      "modelId": "scaledown/toolcall-fast:free",
+      "tier": "standard",
+      "modality": "text",
+      "currency": "USD",
+      "asOf": "2026-12-20",
+      "sourceUrl": "https://openrouter.ai/scaledown/toolcall-fast:free",
+      "registryVersion": "2026-12-20-openrouter-snapshot",
+      "notes": "Free tier on the snapshot date. Provider limits and availability may change; infrastructure costs are excluded.",
+      "usdPerMillion": { "input": 0, "output": 0 }
+    },
+    {
+      "provider": "openrouter",
+      "modelId": "~recursive/flint-latest:free",
+      "tier": "standard",
+      "modality": "text",
+      "currency": "USD",
+      "asOf": "2026-12-20",
+      "sourceUrl": "https://openrouter.ai/~recursive/flint-latest:free",
+      "registryVersion": "2026-12-20-openrouter-snapshot",
+      "notes": "Free tier on the snapshot date. Provider limits and availability may change; infrastructure costs are excluded.",
+      "usdPerMillion": { "input": 0, "output": 0 }
+    }
+  ],
+  "providerRules": [
+    {
+      "provider": "ollama",
+      "billing": "no_provider_token_charge",
+      "note": "Local Ollama inference has no provider token charge. Local hardware, electricity and infrastructure costs are excluded.",
+      "sourceUrl": "https://ollama.com",
+      "asOf": "2026-12-20"
     }
   ]
 }

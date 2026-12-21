@@ -23,7 +23,7 @@ function makePreview(label: string, components: Component[], channels: Channel[]
   }
   if (status !== 'running' && status !== 'starting') events.push({ schemaVersion: 1, eventId: 'run-end', runId, producerId: 'preview', producerSequence: 999, timestampMs: at + steps.length * 100 + 10, type: 'run.ended', status });
   const modelCalls = steps.filter(s=>s[2]==='request' && (s[1]==='llm'||s[1]==='shared')).length;
-  const usageSummary: UsageSummary = { attemptsWithUsage:modelCalls, totalAttempts:modelCalls, coverage:`${modelCalls}/${modelCalls} attempts reported usage`, inputTokens:modelCalls*1200, outputTokens:modelCalls*300, reasoningTokens:modelCalls*100, cachedReadTokens:0, cacheWriteTokens:0, totalTokens:modelCalls*1500, byModel:modelCalls?{'preview/model':{provider:'preview',model:'model',attempts:modelCalls,inputTokens:modelCalls*1200,outputTokens:modelCalls*300,totalTokens:modelCalls*1500,costUsd:null}}:{} };
+  const usageSummary: UsageSummary = { registryVersion:'synthetic-preview', pricingAsOf:'2026-12-16', currency:'USD', attemptsWithUsage:modelCalls, totalAttempts:modelCalls, logicalCalls:modelCalls, coverage:`${modelCalls}/${modelCalls} attempts reported usage`, inputTokens:modelCalls*1200, outputTokens:modelCalls*300, reasoningTokens:modelCalls*100, cachedReadTokens:0, cacheWriteTokens:0, totalTokens:modelCalls*1500, missingFieldCounts:{inputTokens:0,outputTokens:0,reasoningTokens:0,cachedReadTokens:0,cacheWriteTokens:0,totalTokens:0}, byModel:modelCalls?{'preview/model':{provider:'preview',model:'model',attempts:modelCalls,pricedAttempts:0,unpricedAttempts:modelCalls,inputTokens:modelCalls*1200,outputTokens:modelCalls*300,reasoningTokens:modelCalls*100,cachedReadTokens:0,cacheWriteTokens:0,totalTokens:modelCalls*1500,missingInputAttempts:0,missingOutputAttempts:0,missingReasoningAttempts:0,knownCostUsd:null,costStatus:'unavailable'}}:{}, attempts:[], pricedAttempts:0, unpricedAttempts:modelCalls, unattributedAttempts:0, costStatus:modelCalls?'unavailable':'none', totalCostUsd:null, knownCostUsd:null, costProvenance:'Synthetic preview fixture; not a provider rate or invoice.', dataQuality:[] };
   return { label, run, events, usageSummary };
 }
 
@@ -47,7 +47,11 @@ export const previewTraces: Record<string, PreviewTrace> = {
 };
 
 previewTraces.capstone.usageSummary = {
-  attemptsWithUsage: 2, totalAttempts: 2, coverage: '2/2 attempts reported usage',
+  registryVersion: 'synthetic-preview', pricingAsOf: '2026-12-16', currency: 'USD',
+  attemptsWithUsage: 2, totalAttempts: 2, logicalCalls: 2, coverage: '2/2 attempts reported usage',
   inputTokens: 2000, outputTokens: 500, reasoningTokens: 300, cachedReadTokens: 0, cacheWriteTokens: 0, totalTokens: 2500,
-  byModel: { 'preview/model': { provider: 'preview', model: 'model', attempts: 2, inputTokens: 2000, outputTokens: 500, totalTokens: 2500, costUsd: 0.009 } },
+  missingFieldCounts: { inputTokens: 0, outputTokens: 0, reasoningTokens: 0, cachedReadTokens: 0, cacheWriteTokens: 0, totalTokens: 0 },
+  byModel: { 'preview/model': { provider: 'preview', model: 'model', attempts: 2, pricedAttempts: 2, unpricedAttempts: 0, inputTokens: 2000, outputTokens: 500, reasoningTokens: 300, cachedReadTokens: 0, cacheWriteTokens: 0, totalTokens: 2500, missingInputAttempts: 0, missingOutputAttempts: 0, missingReasoningAttempts: 0, knownCostUsd: 0.009, costStatus: 'complete' } },
+  attempts: [], pricedAttempts: 2, unpricedAttempts: 0, unattributedAttempts: 0, costStatus: 'complete', totalCostUsd: 0.009, knownCostUsd: 0.009,
+  costProvenance: 'Synthetic preview fixture; not a provider rate or invoice.', dataQuality: [],
 };

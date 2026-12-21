@@ -37,9 +37,10 @@ test('optional guide capabilities are validated without changing legacy lessons'
   assert.throws(() => parseCourse(JSON.stringify({ ...course, lessons: [{ ...capstone, video: { kind: 'local', uri: '../bad.mp4' } }] })), /Unsafe/);
   assert.throws(() => parseCourse(JSON.stringify({ ...course, lessons: [{ ...capstone, video: { kind: 'external', uri: 'https://evil.test/a' } }] })), /Unsafe video/);
 });
-test('first seven lessons expose captured execution flow', () => {
+test('every runnable lesson exposes captured execution flow', () => {
   const course = loadBundledCourse(root);
-  assert.deepEqual(course.lessons.slice(0, 7).map(lesson => lesson.execution?.enabled), Array(7).fill(true));
+  const runnable = course.lessons.filter(lesson => lesson.run);
+  assert.deepEqual(runnable.map(lesson => lesson.execution?.enabled), Array(runnable.length).fill(true));
 });
 test('tool calling lesson has a reviewed approved embed for LG1 playback check', () => {
   const lesson = loadBundledCourse(root).lessons.find(l => l.id === 'l05-tool-calling');

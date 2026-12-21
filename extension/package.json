@@ -66,6 +66,7 @@
         "onCommand:viveka.resetProgress",
         "onCommand:viveka.resetLesson",
         "onCommand:viveka.openArtifacts",
+        "onCommand:viveka.clearTraceHistory",
         "onCommand:viveka.runTreeLesson",
         "onView:viveka.lessonGuide",
         "onCommand:viveka.openLabGuide",
@@ -231,6 +232,10 @@
             {
                 "command": "viveka.resetLesson",
                 "title": "Viveka Labs: Reset Lesson With Backup"
+            },
+            {
+                "command": "viveka.clearTraceHistory",
+                "title": "Viveka Labs: Clear Trace History"
             },
             {
                 "command": "viveka.openArtifacts",

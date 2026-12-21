@@ -48,7 +48,12 @@ export async function run(): Promise<void> {
   const html = renderLessonHtml(course,course.lessons[0],'## A <script>alert(1)</script>',{projectReady:false,trusted:true,provider:'No provider',revealedHints:0},'testnonce');
   assert.match(html,/data-action="createProject"/);
   assert.match(html,/data-action="runLesson" disabled/);
-  assert.match(html,/data-action="nextLesson"/);
+  assert.match(html,/data-action="openSource"/);
+  assert.match(html,/data-action="stopRun"/);
+  assert.match(html,/data-action="markComplete"/);
+  assert.doesNotMatch(html,/Lesson tools/);
+  assert.doesNotMatch(html,/data-action="nextLesson"/);
+  assert.doesNotMatch(html,/data-action="previousLesson"/);
   assert.ok(!html.includes('<script>alert(1)</script>'));
   assert.match(html,/data-section="guide" aria-expanded="true"/);
   assert.doesNotMatch(html,/data-section="video"/);
@@ -64,6 +69,7 @@ export async function run(): Promise<void> {
   const embeddedScript=embeddedHtml.match(/<script nonce="testnonce">([\s\S]*?)<\/script>/)?.[1];
   assert.ok(embeddedScript);
   assert.doesNotThrow(()=>new Script(embeddedScript));
+  for (const marker of ['id="play-step"','id="flow-breadcrumb"','id="flow-connections"','function replaySteps(','function flowNodeStats(','function flowCallInfo(','function makeGroupNode(','data-open-source','prefers-reduced-motion','Compact view','function summaryModel(','function chronologicalRows(','id="chrono-load-more"','data-summary-toggle','data-summary-more-roots','Unassociated interactions','Run diagnostics','Concurrency unknown']) assert.ok(embeddedScript.includes(marker), `Lab Guide script missing ${marker}`);
   const failedHtml=renderLessonHtml(course,course.lessons[0],'',{projectReady:false,trusted:true,provider:'',revealedHints:0,contentError:'missing <asset>'},'testnonce');
   assert.match(failedHtml,/Retry guide/);
   assert.match(failedHtml,/missing &lt;asset&gt;/);

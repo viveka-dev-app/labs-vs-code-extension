@@ -1,4 +1,5 @@
 import { TRACE_SCHEMA_VERSION, TraceEvent, SafePreview, ErrorInfo, Usage, SourceRef, ComponentKind, AttemptStatus, RunStatus } from './types';
+import { isAbsolute, normalize, sep } from 'node:path';
 
 export interface NormalizeResult { event: TraceEvent | null; warnings: string[]; duplicate: boolean }
 
@@ -28,6 +29,7 @@ function redactText(input: unknown): SafePreview {
   if (truncated) text = text.slice(0, MAX_PREVIEW);
   return { text, truncated, redacted };
 }
+const safeString = (value: string): string => redactText(value).text;
 
 function isFiniteNumber(v: unknown): v is number { return typeof v === 'number' && Number.isFinite(v); }
 function isNonNegInt(v: unknown): v is number { return typeof v === 'number' && Number.isInteger(v) && v >= 0; }
@@ -36,8 +38,10 @@ function validateSourceRef(v: unknown): SourceRef | undefined {
   if (v === undefined || v === null) return undefined;
   if (typeof v !== 'object') return undefined;
   const o = v as Record<string, unknown>;
-  if (typeof o.workspaceRelativePath !== 'string') return undefined;
-  const ref: SourceRef = { workspaceRelativePath: o.workspaceRelativePath };
+  if (typeof o.workspaceRelativePath !== 'string' || !o.workspaceRelativePath || isAbsolute(o.workspaceRelativePath) || /^[a-z]:/i.test(o.workspaceRelativePath)) return undefined;
+  const path = normalize(o.workspaceRelativePath);
+  if (path === '..' || path.startsWith(`..${sep}`)) return undefined;
+  const ref: SourceRef = { workspaceRelativePath: path };
   if (isNonNegInt(o.line)) ref.line = o.line;
   if (isNonNegInt(o.column)) ref.column = o.column;
   return ref;
@@ -48,9 +52,10 @@ function validateUsage(v: unknown): Usage | null {
   const o = v as Record<string, unknown>;
   if (typeof o.provider !== 'string' || typeof o.model !== 'string') return null;
   const usage: Usage = {
-    provider: o.provider,
-    model: o.model,
-    requestId: typeof o.requestId === 'string' ? o.requestId : undefined,
+    provider: safeString(o.provider),
+    model: safeString(o.model),
+    requestedModel: typeof o.requestedModel === 'string' ? safeString(o.requestedModel) : undefined,
+    requestId: typeof o.requestId === 'string' ? safeString(o.requestId) : undefined,
     inputTokens: o.inputTokens === null ? null : (isNonNegInt(o.inputTokens) ? o.inputTokens : null),
     outputTokens: o.outputTokens === null ? null : (isNonNegInt(o.outputTokens) ? o.outputTokens : null),
     reasoningTokens: o.reasoningTokens === null ? null : (isNonNegInt(o.reasoningTokens) ? o.reasoningTokens : null),
@@ -59,14 +64,14 @@ function validateUsage(v: unknown): Usage | null {
     totalTokens: o.totalTokens === null ? null : (isNonNegInt(o.totalTokens) ? o.totalTokens : null),
     source: o.source === 'provider_reported' || o.source === 'estimated' || o.source === 'unavailable' ? o.source : 'unavailable',
     completeness: o.completeness === 'final' || o.completeness === 'partial' ? o.completeness : 'partial',
-    pricingTier: typeof o.pricingTier === 'string' ? o.pricingTier : undefined,
-    modality: typeof o.modality === 'string' ? o.modality : undefined,
+    pricingTier: typeof o.pricingTier === 'string' ? safeString(o.pricingTier) : undefined,
+    modality: typeof o.modality === 'string' ? safeString(o.modality) : undefined,
     durationMs: isFiniteNumber(o.durationMs) ? o.durationMs : undefined,
   };
   if (Array.isArray(o.billingBuckets)) {
     usage.billingBuckets = o.billingBuckets
       .filter((b): b is { kind: string; tokens: number } => !!b && typeof b === 'object' && typeof (b as Record<string, unknown>).kind === 'string' && isNonNegInt((b as Record<string, unknown>).tokens))
-      .map(b => ({ kind: b.kind, tokens: b.tokens }));
+      .map(b => ({ kind: safeString(b.kind), tokens: b.tokens }));
   }
   return usage;
 }
@@ -77,14 +82,14 @@ function validateError(v: unknown): ErrorInfo | undefined {
   const o = v as Record<string, unknown>;
   if (typeof o.category !== 'string' || typeof o.message !== 'string') return undefined;
   const err: ErrorInfo = {
-    category: o.category,
-    type: typeof o.type === 'string' ? o.type : undefined,
+    category: redactText(o.category).text,
+    type: typeof o.type === 'string' ? redactText(o.type).text : undefined,
     message: redactText(o.message).text,
-    code: typeof o.code === 'string' ? o.code : undefined,
+    code: typeof o.code === 'string' ? redactText(o.code).text : undefined,
     httpStatus: isFiniteNumber(o.httpStatus) ? o.httpStatus : undefined,
     stack: typeof o.stack === 'string' ? redactText(o.stack).text.slice(0, MAX_STACK) : undefined,
     source: validateSourceRef(o.source),
-    causeId: typeof o.causeId === 'string' ? o.causeId : undefined,
+    causeId: typeof o.causeId === 'string' ? safeString(o.causeId) : undefined,
     retryable: typeof o.retryable === 'boolean' ? o.retryable : undefined,
     origin: o.origin === 'runtime' || o.origin === 'runner' || o.origin === 'provider' ? o.origin : 'runtime',
   };
@@ -108,30 +113,30 @@ export function normalizeEvent(raw: unknown, expectedRunId?: string): NormalizeR
 
   const base = {
     schemaVersion: TRACE_SCHEMA_VERSION as 1,
-    eventId: o.eventId as string,
+    eventId: safeString(o.eventId as string),
     runId: o.runId as string,
-    producerId: o.producerId as string,
+    producerId: safeString(o.producerId as string),
     producerSequence: o.producerSequence as number,
     timestampMs: o.timestampMs as number,
-    invocationId: typeof o.invocationId === 'string' ? o.invocationId : undefined,
-    attemptId: typeof o.attemptId === 'string' ? o.attemptId : undefined,
-    parentInvocationId: typeof o.parentInvocationId === 'string' ? o.parentInvocationId : undefined,
-    branchId: typeof o.branchId === 'string' ? o.branchId : undefined,
-    causalEventIds: Array.isArray(o.causalEventIds) ? o.causalEventIds.filter(x => typeof x === 'string') as string[] : undefined,
+    invocationId: typeof o.invocationId === 'string' ? safeString(o.invocationId) : undefined,
+    attemptId: typeof o.attemptId === 'string' ? safeString(o.attemptId) : undefined,
+    parentInvocationId: typeof o.parentInvocationId === 'string' ? safeString(o.parentInvocationId) : undefined,
+    branchId: typeof o.branchId === 'string' ? safeString(o.branchId) : undefined,
+    causalEventIds: Array.isArray(o.causalEventIds) ? o.causalEventIds.filter((x): x is string => typeof x === 'string').map(safeString) : undefined,
   };
 
   let event: TraceEvent | null = null;
   switch (o.type) {
     case 'run.started':
       if (typeof o.lessonKey !== 'string') { warnings.push('invalid run.started'); break; }
-      event = { ...base, type: 'run.started', lessonKey: o.lessonKey };
+      event = { ...base, type: 'run.started', lessonKey: safeString(o.lessonKey) };
       break;
     case 'component.discovered': {
       const c = o.component;
       if (!c || typeof c !== 'object') { warnings.push('invalid component'); break; }
       const co = c as Record<string, unknown>;
       if (typeof co.id !== 'string' || !co.id || typeof co.label !== 'string' || !COMPONENT_KINDS.has(String(co.kind))) { warnings.push('invalid component fields'); break; }
-      event = { ...base, type: 'component.discovered', component: { id: co.id, kind: co.kind as ComponentKind, label: co.label, groupId: typeof co.groupId === 'string' ? co.groupId : undefined, description: typeof co.description === 'string' ? co.description : undefined, modelHint: typeof co.modelHint === 'string' ? co.modelHint : undefined } };
+      event = { ...base, type: 'component.discovered', component: { id: safeString(co.id), kind: co.kind as ComponentKind, label: safeString(co.label), groupId: typeof co.groupId === 'string' ? safeString(co.groupId) : undefined, description: typeof co.description === 'string' ? safeString(co.description) : undefined, modelHint: typeof co.modelHint === 'string' ? safeString(co.modelHint) : undefined } };
       break;
     }
     case 'channel.discovered': {
@@ -140,13 +145,13 @@ export function normalizeEvent(raw: unknown, expectedRunId?: string): NormalizeR
       const co = ch as Record<string, unknown>;
       if (typeof co.id !== 'string' || typeof co.sourceId !== 'string' || typeof co.targetId !== 'string') { warnings.push('invalid channel fields'); break; }
       const kind = co.kind === 'request' || co.kind === 'return' || co.kind === 'handoff' || co.kind === 'signal' ? co.kind : 'request';
-      event = { ...base, type: 'channel.discovered', channel: { id: co.id, sourceId: co.sourceId, targetId: co.targetId, kind, label: typeof co.label === 'string' ? co.label : undefined } };
+      event = { ...base, type: 'channel.discovered', channel: { id: safeString(co.id), sourceId: safeString(co.sourceId), targetId: safeString(co.targetId), kind, label: typeof co.label === 'string' ? safeString(co.label) : undefined } };
       break;
     }
     case 'invocation.started': {
       if (typeof o.invocationId !== 'string' || typeof o.attemptId !== 'string' || typeof o.sourceId !== 'string' || typeof o.targetId !== 'string' || typeof o.channelId !== 'string' || typeof o.operation !== 'string' || !isNonNegInt(o.attemptNumber)) { warnings.push('invalid invocation.started'); break; }
       const input = o.input === undefined ? undefined : redactPreviewField(o.input);
-      event = { ...base, type: 'invocation.started', invocationId: o.invocationId, attemptId: o.attemptId, sourceId: o.sourceId, targetId: o.targetId, channelId: o.channelId, operation: o.operation, attemptNumber: o.attemptNumber, input };
+      event = { ...base, type: 'invocation.started', invocationId: safeString(o.invocationId), attemptId: safeString(o.attemptId), sourceId: safeString(o.sourceId), targetId: safeString(o.targetId), channelId: safeString(o.channelId), operation: safeString(o.operation), attemptNumber: o.attemptNumber, input };
       break;
     }
     case 'interaction': {
@@ -154,14 +159,14 @@ export function normalizeEvent(raw: unknown, expectedRunId?: string): NormalizeR
       const kind = o.kind === 'request' || o.kind === 'return' || o.kind === 'handoff' || o.kind === 'signal' ? o.kind : 'signal';
       const outcome = o.outcome === 'ok' || o.outcome === 'error' ? o.outcome : undefined;
       const payload = o.payload === undefined ? undefined : redactPreviewField(o.payload);
-      event = { ...base, type: 'interaction', sourceId: o.sourceId, targetId: o.targetId, channelId: o.channelId, kind, label: o.label, payload, outcome };
+      event = { ...base, type: 'interaction', sourceId: safeString(o.sourceId), targetId: safeString(o.targetId), channelId: safeString(o.channelId), kind, label: safeString(o.label), payload, outcome };
       break;
     }
     case 'usage.updated': {
       if (typeof o.invocationId !== 'string' || typeof o.attemptId !== 'string' || !isNonNegInt(o.revision)) { warnings.push('invalid usage.updated'); break; }
       const usage = validateUsage(o.usage);
       if (!usage) { warnings.push('invalid usage'); break; }
-      event = { ...base, type: 'usage.updated', invocationId: o.invocationId, attemptId: o.attemptId, usage, revision: o.revision };
+      event = { ...base, type: 'usage.updated', invocationId: safeString(o.invocationId), attemptId: safeString(o.attemptId), usage, revision: o.revision };
       break;
     }
     case 'invocation.ended': {
@@ -171,14 +176,14 @@ export function normalizeEvent(raw: unknown, expectedRunId?: string): NormalizeR
       if (typeof status !== 'string' || !allowed.includes(status)) { warnings.push('invalid ended status'); break; }
       const output = o.output === undefined ? undefined : redactPreviewField(o.output);
       const error = validateError(o.error);
-      event = { ...base, type: 'invocation.ended', invocationId: o.invocationId, attemptId: o.attemptId, status: status as Exclude<AttemptStatus,'running'>, durationMs: isFiniteNumber(o.durationMs) ? o.durationMs : undefined, output, error };
+      event = { ...base, type: 'invocation.ended', invocationId: safeString(o.invocationId), attemptId: safeString(o.attemptId), status: status as Exclude<AttemptStatus,'running'>, durationMs: isFiniteNumber(o.durationMs) ? o.durationMs : undefined, output, error };
       break;
     }
     case 'branch.started':
     case 'branch.ended': {
       if (typeof o.branchId !== 'string') { warnings.push('invalid branch'); break; }
       const status = o.status === undefined ? undefined : (['running','succeeded','failed','cancelled','timed_out','interrupted'].includes(String(o.status)) ? o.status as AttemptStatus : undefined);
-      event = { ...base, type: o.type as 'branch.started' | 'branch.ended', branchId: o.branchId, parentInvocationId: typeof o.parentInvocationId === 'string' ? o.parentInvocationId : undefined, status };
+      event = { ...base, type: o.type as 'branch.started' | 'branch.ended', branchId: safeString(o.branchId), parentInvocationId: typeof o.parentInvocationId === 'string' ? safeString(o.parentInvocationId) : undefined, status };
       break;
     }
     case 'run.ended': {

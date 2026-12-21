@@ -1,5 +1,6 @@
 from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
+from viveka.core import observed_call, TRACE_COMPONENT
 from viveka.sales import get_sales
 
 class State(TypedDict, total=False):
@@ -8,7 +9,9 @@ class State(TypedDict, total=False):
     route: str
 
 def load(s):
-    return {'facts': get_sales(s['region'])}
+    with observed_call(TRACE_COMPONENT.get(), 'tool:get_sales', 'get_sales', 'tool'):
+        facts = get_sales(s['region'])
+    return {'facts': facts}
 
 def escalate(s):
     return {'route':'corrective_review'}
@@ -16,10 +19,16 @@ def escalate(s):
 def normal(s):
     return {'route':'standard_review'}
 
+def traced(fn):
+    def wrapped(s):
+        with observed_call('lesson', f'node:{fn.__name__}', fn.__name__, 'agent'):
+            return fn(s)
+    return wrapped
+
 def build():
     g = StateGraph(State)
     for fn in (load, escalate, normal):
-        g.add_node(fn.__name__, fn)
+        g.add_node(fn.__name__, traced(fn))
     g.add_edge(START, 'load')
     g.add_conditional_edges('load',
         lambda s: 'escalate' if s['facts']['months_below_target'] else 'normal',

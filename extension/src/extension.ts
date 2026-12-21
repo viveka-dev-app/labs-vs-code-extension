@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { join } from 'node:path';
 import { copyFile, mkdir, readdir } from 'node:fs/promises';
 import { BundledContentProvider } from './content/bundled';
-import { Course, Lesson } from './content/catalogue';
+import { Course, Lesson, capstoneSimulatorEnabled } from './content/catalogue';
 import { CoursesPanel } from './ui/coursesPanel';
 import { createProject, readProject } from './workspace/project';
 import { PythonRuntimeProvider } from './runtime/python';
@@ -13,11 +13,13 @@ import { runPytest } from './assessment/pytest';
 import { safeProjectFile } from './runtime/python';
 import { TraceStore } from './trace/store';
 import { TraceFileTailer } from './trace/tailer';
-import { createRunTrace, finishRunTrace, loadLessonTraces } from './trace/persistence';
+import { clearTraceHistory, createRunTrace, createRunTransport, finishRunTrace, loadLessonTraces } from './trace/persistence';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { summarizeUsage } from './usage/usage';
-import { findPricing, estimateCostUsd, PricingRegistry } from './cost/pricing';
+import { summarizeUsage, UsageSummary } from './usage/usage';
+import { PricingRegistry } from './cost/pricing';
+import { buildCapstoneReport, compareScenarios, computeScenario, SimulatorReportInput } from './cost/simulator';
+import type { RunSnapshot } from './trace/types';
 import { LessonPanel } from './ui/lessonPanel';
 import { SetupPanel } from './ui/setupTree';
 
@@ -35,9 +37,33 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const assessments = new BasicAssessmentProvider();
   const traceStore = new TraceStore();
   const activeTailers = new Map<string, TraceFileTailer>();
+  const traceTransports = new Map<string, { dispose: () => Promise<void> }>();
   const tracePaths = new Map<string, string>();
   let pricingRegistry: PricingRegistry = { registryVersion: 'none', currency: 'USD', entries: [] };
   try { pricingRegistry = JSON.parse(readFileSync(join(context.extensionPath, 'resources', 'pricing', 'registry.json'), 'utf8')) as PricingRegistry; } catch { /* usage cost unavailable */ }
+  const publicPricing = (): PricingRegistry => pricingRegistry;
+  function usageForRun(runId: string): UsageSummary | null {
+    const id = runId || traceStore.storeSnapshot().selectedRunId;
+    if (!id) return null;
+    const run = traceStore.getRun(id);
+    if (!run) return null;
+    return summarizeUsage(traceStore.getEvents(id).map(e => e.event), pricingRegistry, run);
+  }
+  function snapshotMessage(lessonId: string, snap: RunSnapshot | undefined, runs: string[]): Record<string, unknown> | null {
+    if (!snap) return null;
+    const lesson = course?.lessons.find(l => l.id === lessonId);
+    return { type: 'snapshot', lessonId, run: snap.run, events: snap.events.map(e => e.event), revision: snap.revision,
+      usageSummary: summarizeUsage(snap.events.map(e => e.event), pricingRegistry, snap.run),
+      runs: runs.map(id => traceStore.getRun(id)), pricing: publicPricing(), simulatorCapable: lesson ? capstoneSimulatorEnabled(lesson) : false };
+  }
+  function refreshTracePreview(lessonId: string): void {
+    const lesson = course?.lessons.find(l => l.id === lessonId);
+    const runs = traceStore.listRuns(lessonId);
+    const selected = traceStore.storeSnapshot().selectedRunId;
+    const runId = selected && runs.includes(selected) ? selected : runs[0];
+    const msg = runId ? snapshotMessage(lessonId, traceStore.snapshot(runId), runs) : { type: 'snapshot', lessonId, run: null, events: [], revision: 0, usageSummary: null, runs: [], pricing: publicPricing(), simulatorCapable: lesson ? capstoneSimulatorEnabled(lesson) : false };
+    if (msg) panel.postTraceMessage(msg);
+  }
   let environmentState='Not checked';
   let connectionState='Not tested';
   const panel = new LessonPanel(async (action, lessonId) => {
@@ -58,17 +84,81 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const selected=traceStore.storeSnapshot().selectedRunId;
     const runId = requestedRun && runs.includes(requestedRun) ? requestedRun : selected && runs.includes(selected) ? selected : runs[0];
     if (m.type === 'ready' || m.type === 'resync') {
-      if (runId) { const snap = traceStore.snapshot(runId); if (snap) { const usageSummary = summarizeUsage(snap.events.map(e=>e.event)); for (const key of Object.keys(usageSummary.byModel)) { const m = usageSummary.byModel[key]; const entry = findPricing(pricingRegistry, m.provider, m.model); m.costUsd = estimateCostUsd({ inputTokens: m.inputTokens, outputTokens: m.outputTokens, cachedReadTokens: null, cacheWriteTokens: null }, entry); } panel.postTraceMessage({ type: 'snapshot', lessonId: lesson, run: snap.run, events: snap.events.map(e=>e.event), revision: snap.revision, usageSummary, runs:runs.map(id=>traceStore.getRun(id)) }); } }
+      if (runId) { const msg = lesson ? snapshotMessage(lesson, traceStore.snapshot(runId), runs) : null; if (msg) panel.postTraceMessage(msg); }
+      else if (lesson) refreshTracePreview(lesson);
       return;
     }
     if (m.type === 'selectRun' && typeof m.runId === 'string') {
-      if (runs.includes(m.runId) && traceStore.selectRun(m.runId)) { const snap = traceStore.snapshot(m.runId); if (snap) { const usageSummary = summarizeUsage(snap.events.map(e=>e.event)); for (const key of Object.keys(usageSummary.byModel)) { const m = usageSummary.byModel[key]; const entry = findPricing(pricingRegistry, m.provider, m.model); m.costUsd = estimateCostUsd({ inputTokens: m.inputTokens, outputTokens: m.outputTokens, cachedReadTokens: null, cacheWriteTokens: null }, entry); } panel.postTraceMessage({ type: 'snapshot', lessonId: lesson, run: snap.run, events: snap.events.map(e=>e.event), revision: snap.revision, usageSummary, runs:runs.map(id=>traceStore.getRun(id)) }); } }
+      if (runs.includes(m.runId) && traceStore.selectRun(m.runId)) { const msg = lesson ? snapshotMessage(lesson, traceStore.snapshot(m.runId), runs) : null; if (msg) panel.postTraceMessage(msg); }
+      return;
+    }
+    if (m.type === 'simulatorExport' && lesson) {
+      void (async () => {
+        try {
+          const currentLesson = course.lessons.find(l => l.id === lesson);
+          if (!currentLesson || !capstoneSimulatorEnabled(currentLesson)) throw new Error('The Enterprise Simulator is available only for capstone lessons with explicit simulator capability.');
+          if (!m.input || typeof m.input !== 'object') throw new Error('Simulator report inputs are missing.');
+          const raw = m.input as Record<string, unknown>;
+          let projectId = typeof raw.projectId === 'string' ? raw.projectId.slice(0, 120) : undefined;
+          if (!projectId && course) {
+            try { projectId = (await readProject(await projectRoot(), course)).projectId; } catch { /* project identity is optional for the report */ }
+          }
+          const input: SimulatorReportInput = {
+            projectId,
+            runId: typeof raw.runId === 'string' && runId === raw.runId ? raw.runId : runId,
+            baseline: raw.baseline as SimulatorReportInput['baseline'],
+            optimized: raw.optimized as SimulatorReportInput['optimized'],
+            hypothesis: typeof raw.hypothesis === 'string' ? raw.hypothesis.slice(0, 4000) : '',
+            evaluationNotes: typeof raw.evaluationNotes === 'string' ? raw.evaluationNotes.slice(0, 4000) : '',
+            observedCoverage: usageForRun(runId ?? '')?.coverage,
+          };
+          const baseline = computeScenario(input.baseline, pricingRegistry);
+          const optimized = computeScenario(input.optimized, pricingRegistry);
+          if (!baseline.valid && !optimized.valid) throw new Error('Fix simulator input errors before exporting the report.');
+          const comparison = compareScenarios(baseline, optimized, input.baseline, input.optimized);
+          const report = buildCapstoneReport(input, pricingRegistry, comparison);
+          if (m.format === 'copy') {
+            await vscode.env.clipboard.writeText(report);
+            panel.postTraceMessage({ type: 'simulatorExportResult', lessonId: lesson, ok: true, message: 'Capstone report Markdown copied to the clipboard.' });
+          } else {
+            if (!vscode.workspace.isTrusted) throw new Error('Trust this workspace to export the capstone report.');
+            const target = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(join(await projectRoot(), '.viveka', 'reports', `${runId ?? 'simulation'}-capstone-report.md`)), filters: { Markdown: ['md'] }, saveLabel: 'Export capstone report' });
+            if (!target) return;
+            await mkdir(join(target.fsPath, '..'), { recursive: true });
+            await vscode.workspace.fs.writeFile(target, Buffer.from(report, 'utf8'));
+            panel.postTraceMessage({ type: 'simulatorExportResult', lessonId: lesson, ok: true, message: `Capstone report exported to ${target.fsPath}.` });
+          }
+        } catch (error) {
+          panel.postTraceMessage({ type: 'simulatorExportResult', lessonId: lesson, ok: false, message: error instanceof Error ? error.message : 'Could not export the capstone report.' });
+        }
+      })();
       return;
     }
     if (m.type === 'inspect') {
       const snap = runId ? traceStore.snapshot(runId) : undefined;
       const found = snap?.events.find(e => e.event.eventId === m.eventId || (typeof m.invocationId === 'string' && e.event.invocationId === m.invocationId));
       panel.postTraceMessage({ type: 'inspectResult', requestId: m.requestId, details: found ? found.event : null });
+    }
+    if (m.type === 'openSource') {
+      void (async () => {
+        try {
+          if (!vscode.workspace.isTrusted) throw new Error('Trust this workspace to open captured source.');
+          if (!lesson || typeof m.eventId !== 'string') return;
+          const snap = runId ? traceStore.snapshot(runId) : undefined;
+          const found = snap?.events.find(e => e.event.eventId === m.eventId)?.event;
+          const source = found && 'error' in found ? found.error?.source : undefined;
+          if (!source) throw new Error('No source location was captured for this error.');
+          const root = await projectRoot();
+          const file = await safeProjectFile(root, source.workspaceRelativePath);
+          const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+          const line = Math.min(Math.max(0, (source.line ?? 1) - 1), Math.max(0, document.lineCount - 1));
+          const column = Math.min(Math.max(0, (source.column ?? 1) - 1), document.lineAt(line).text.length);
+          await vscode.window.showTextDocument(document, { selection: new vscode.Range(line, column, line, column) });
+        } catch (error) {
+          void vscode.window.showErrorMessage(error instanceof Error ? error.message : 'Could not open the captured source location.');
+        }
+      })();
+      return;
     }
   };
   context.subscriptions.push(vscode.commands.registerCommand('viveka.openLabGuide', async () => vscode.commands.executeCommand(`${LessonPanel.viewId}.focus`)));
@@ -111,15 +201,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     })();
     if(runId)void (async()=>{
       const terminal=cancelled?'cancelled':exitCode===0?'succeeded':exitCode===undefined?'interrupted':'failed';
-      const tracePath=tracePaths.get(runId);
-      if(tracePath){try{await finishRunTrace(tracePath,runId,terminal);}catch{log.appendLine('Trace warning: could not persist run completion.');}tracePaths.delete(runId);}
       const tailer=activeTailers.get(runId);
       await tailer?.stop();
       activeTailers.delete(runId);
+      const tracePath=tracePaths.get(runId);
+      if(tracePath){try{const event=await finishRunTrace(tracePath,runId,terminal,exitCode);traceStore.ingest(runId,event,Date.now());}catch{log.appendLine('Trace warning: could not persist run completion.');}tracePaths.delete(runId);}
+      const transport=traceTransports.get(runId);if(transport){try{await transport.dispose();}catch{log.appendLine('Trace warning: could not remove incoming trace.');}traceTransports.delete(runId);}
       const endedAt=Date.now();
       traceStore.finalizeRun(runId,terminal,endedAt);
       const snap=traceStore.snapshot(runId);
-      if(snap){const usageSummary=summarizeUsage(snap.events.map(e=>e.event));for(const key of Object.keys(usageSummary.byModel)){const m=usageSummary.byModel[key];const entry=findPricing(pricingRegistry,m.provider,m.model);m.costUsd=estimateCostUsd({inputTokens:m.inputTokens,outputTokens:m.outputTokens,cachedReadTokens:null,cacheWriteTokens:null},entry);}panel.postTraceMessage({type:'snapshot',lessonId,run:snap.run,events:snap.events.map(e=>e.event),revision:snap.revision,usageSummary,runs:traceStore.listRuns(lessonId).map(id=>traceStore.getRun(id))});}
+      if(snap){const msg=snapshotMessage(lessonId,snap,traceStore.listRuns(lessonId));if(msg)panel.postTraceMessage(msg);}
     })();
   });
   const llms: Record<'ollama'|'openrouter', LLMProvider> = { ollama: new OllamaProvider(), openrouter: new OpenRouterProvider() };
@@ -390,25 +481,34 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (answer !== 'Run') return;
     const runId = randomUUID();
     const tracePath = await createRunTrace(root, lesson.id, runId);
+    const transport = await createRunTransport(runId);
+    traceTransports.set(runId, transport);
     tracePaths.set(runId, tracePath);
     const env = launchEnvironment(process.env, lesson.run.requiresLlm ? llm : undefined, model, key);
     if (lesson.run.requiresEmbedding && embedding) env.VIVEKA_EMBED_MODEL = embedding;
     env.VIVEKA_RUN_ID = runId;
-    env.VIVEKA_TRACE_PATH = tracePath;
+    env.VIVEKA_TRACE_PATH = transport.path;
+    if (lesson.run.requiresLlm && llm) env.VIVEKA_PROVIDER_ID = llm.id;
     traceStore.startRun(runId, lesson.id, Date.now());
-    const tailer = new TraceFileTailer(traceStore, runId, tracePath, (w) => log.appendLine(`Trace warning: ${w}`), (r, event, revision) => {
-      const snap = traceStore.snapshot(r);
-      const usageSummary = summarizeUsage(traceStore.getEvents(r).map(e=>e.event));
-      for (const key of Object.keys(usageSummary.byModel)) { const m = usageSummary.byModel[key]; const entry = findPricing(pricingRegistry, m.provider, m.model); m.costUsd = estimateCostUsd({ inputTokens: m.inputTokens, outputTokens: m.outputTokens, cachedReadTokens: null, cacheWriteTokens: null }, entry); }
+    const tailer = new TraceFileTailer(traceStore, runId, transport.path, (w) => log.appendLine(`Trace warning: ${w}`), (r, event, revision) => {
+      const run = traceStore.getRun(r);
+      const usageSummary = summarizeUsage(traceStore.getEvents(r).map(e=>e.event), pricingRegistry, run);
       panel.postTraceMessage({ type: 'trace.batch', lessonId: lesson.id, baseRevision: revision - 1, revision, events: [event], usageSummary });
-      void snap;
-    });
+    },tracePath);
     activeTailers.set(runId, tailer);
     tailer.start();
     const startSnap = traceStore.snapshot(runId);
-    if (startSnap) { const usageSummary = summarizeUsage(startSnap.events.map(e=>e.event)); panel.postTraceMessage({ type: 'snapshot', lessonId: lesson.id, run: startSnap.run, events: startSnap.events.map(e=>e.event), revision: startSnap.revision, usageSummary, runs:traceStore.listRuns(lesson.id).map(id=>traceStore.getRun(id)) }); }
+    if (startSnap) { const msg = snapshotMessage(lesson.id, startSnap, traceStore.listRuns(lesson.id)); if (msg) panel.postTraceMessage(msg); }
     const record=await progress(); const p=lessonProgress(record,lesson); p.status=p.status==='completed'?'completed':'inProgress'; p.attempts++; p.updatedAt=new Date().toISOString(); record.lessons[lesson.id]=p; record.lastLesson=lesson.id; await saveProgress(record);
-    await runtime.run(root, course, lesson, env, runId); panel.runAccepted(lesson.id); lastLesson = lesson.id; status.text = `$(play) Viveka: running ${lesson.title}`;
+    try { await runtime.run(root, course, lesson, env, runId); }
+    catch (error) {
+      await tailer.stop(); activeTailers.delete(runId);
+      try { const ended=await finishRunTrace(tracePath,runId,'failed');traceStore.ingest(runId,ended,Date.now()); } catch { log.appendLine('Trace warning: could not persist failed start.'); }
+      tracePaths.delete(runId);
+      await transport.dispose(); traceTransports.delete(runId);
+      throw error;
+    }
+    panel.runAccepted(lesson.id); lastLesson = lesson.id; status.text = `$(play) Viveka: running ${lesson.title}`;
   })));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.runTreeLesson',(node: unknown)=>report(async()=>{const value=node as {kind?:unknown;lesson?:{id?:unknown}}|undefined;const id=value?.kind==='lesson'&&typeof value.lesson?.id==='string'?value.lesson.id:undefined;if(!id||!course.lessons.some(l=>l.id===id))throw new Error('Choose a course lesson.');await vscode.commands.executeCommand('viveka.openLesson',id);await vscode.commands.executeCommand('viveka.runLesson',id);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.stopRun', () => report(async () => runtime.stop(await projectRoot()))));
@@ -495,10 +595,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(vscode.commands.registerCommand('viveka.revealHint',()=>report(async()=>{const l=await selectedLesson(); const key=`viveka.hint.${course.version}.${l.id}`; const n=context.workspaceState.get<number>(key)??0; if(n>=l.hints.length){void vscode.window.showInformationMessage('No more hints.');return;} await context.workspaceState.update(key,n+1); void vscode.window.showInformationMessage(`Hint ${n+1}: ${l.hints[n]}`);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.assessLesson',()=>report(async()=>{const l=await selectedLesson();const record=await progress();const p=lessonProgress(record,l);for(const a of l.assessments??[]){if(a.kind==='pytest')continue;let answer:unknown;if(a.kind==='manual'){answer=(await vscode.window.showQuickPick(['I reviewed the evidence','Not yet']))==='I reviewed the evidence';}else if(a.kind==='multipleChoice'){answer=(await vscode.window.showQuickPick(a.options.map((label,i)=>({label,i}))))?.i;}else answer=await vscode.window.showInputBox({prompt:a.kind==='json'?'Paste JSON for structural validation':'Paste deterministic output for validation'});if(answer===undefined)return;const result=await assessments.evaluate(a,answer);p.results[a.id]=result.passed;void vscode.window.showInformationMessage(result.feedback);}p.updatedAt=new Date().toISOString();record.lessons[l.id]=p;await saveProgress(record);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.runChecks',()=>report(async()=>{const l=await selectedLesson();const root=await projectRoot();const record=await progress();const p=lessonProgress(record,l);for(const a of l.assessments??[]){if(a.kind!=='pytest')continue;const result=await runPytest(root,a.targets);p.results[a.id]=result.passed;void vscode.window.showInformationMessage(result.feedback);}p.updatedAt=new Date().toISOString();record.lessons[l.id]=p;await saveProgress(record);} )));
-  context.subscriptions.push(vscode.commands.registerCommand('viveka.markComplete',()=>report(async()=>{const l=await selectedLesson();const record=await progress();const p=lessonProgress(record,l);if(!canComplete(l,p))throw new Error('Complete all required assessments before marking this lesson complete.');p.status='completed';p.updatedAt=new Date().toISOString();record.lessons[l.id]=p;await saveProgress(record);void vscode.window.showInformationMessage(`${l.title} complete. Course ${completionPercentage(course,record)}%.`);} )));
+  context.subscriptions.push(vscode.commands.registerCommand('viveka.markComplete',()=>report(async()=>{const l=await selectedLesson();const record=await progress();const p=lessonProgress(record,l);if(!canComplete(l,p))throw new Error('Complete all required assessments before marking this lesson complete.');p.status='completed';p.updatedAt=new Date().toISOString();record.lessons[l.id]=p;await saveProgress(record);void vscode.window.showInformationMessage(`${l.title} complete. Course ${completionPercentage(course,record)}%.`);const next=adjacent(course,l.id,1);if(next)await vscode.commands.executeCommand('viveka.openLesson',next.id);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.courseProgress',()=>report(async()=>{let record: Awaited<ReturnType<typeof progress>>;try{record=await progress();}catch{void vscode.window.showInformationMessage('Create or open a Viveka project to track course progress.');return;}void vscode.window.showInformationMessage(`${course.title}: ${completionPercentage(course,record)}% complete. Capstone: ${lessonProgress(record,course.lessons.at(-1)!).status}.`);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.resetProgress',()=>report(async()=>{const l=await selectedLesson();const answer=await vscode.window.showWarningMessage(`Reset progress for ${l.title}?`,{modal:true},'Reset');if(answer!=='Reset')return;const record=await progress();delete record.lessons[l.id];await saveProgress(record);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.resetLesson',()=>report(async()=>{const l=await selectedLesson();if(!l.reference)throw new Error('No reviewed starter copy available.');const root=await projectRoot();const target=await safeProjectFile(root,l.files[0]);const answer=await vscode.window.showWarningMessage(`Back up and restore ${l.files[0]} from the bundled starter? Current edits will be copied to .viveka/backups.`,{modal:true},'Back Up and Reset');if(answer!=='Back Up and Reset')return;const backup=join(root,'.viveka','backups',`${l.id}-${Date.now()}.py`);await mkdir(join(root,'.viveka','backups'),{recursive:true});await copyFile(target,backup);await copyFile(join(context.extensionPath,'resources','courses','agentic-ai',l.reference),target);void vscode.window.showInformationMessage(`Starter restored. Backup: ${backup}`);} )));
+  context.subscriptions.push(vscode.commands.registerCommand('viveka.clearTraceHistory',()=>report(async()=>{
+    if(!vscode.workspace.isTrusted)throw new Error('Trust this workspace to clear trace history.');
+    const root=await projectRoot();
+    const answer=await vscode.window.showWarningMessage('Clear local Viveka trace history for this project? Only extension-owned .viveka/traces files are removed. Student source, artifacts and active run traces are kept.',{modal:true},'Clear trace history');
+    if(answer!=='Clear trace history')return;
+    const result=await clearTraceHistory(root,undefined,new Set(tracePaths.keys()));
+    traceStore.clearLesson(undefined);
+    const current=panel.currentLessonId;if(current)refreshTracePreview(current);
+    void vscode.window.showInformationMessage(`Cleared ${result.removed} saved trace file${result.removed===1?'':'s'}${result.kept?`; kept ${result.kept} active or non-trace entries`:''}.`);
+  })));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.openArtifacts',()=>report(async()=>{const root=await projectRoot();let names:string[];try{names=await readdir(join(root,'artifacts'));}catch{throw new Error('No local artifacts yet. Run a lesson first.');}const files=names.filter(n=>/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(n));const picked=await vscode.window.showQuickPick(files,{placeHolder:'Open a local artifact'});if(!picked)return;const file=await safeProjectFile(root,`artifacts/${picked}`);await vscode.window.showTextDocument(vscode.Uri.file(file));} )));
   async function offerNewProjectSetup(): Promise<void> {
     const pending=context.globalState.get<string>('viveka.pendingSetupProject');

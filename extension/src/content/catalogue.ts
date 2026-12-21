@@ -4,6 +4,10 @@ import Ajv from 'ajv';
 
 export interface Lesson { id: string; title: string; content: string; objectives: string[]; instructions: string[]; prerequisites: string[]; videoUrl: string | null; video?: { uri: string; kind: 'external' | 'local' | 'approvedEmbed'; title?: string; durationSeconds?: number; captionsUri?: string }; kind?: 'lesson' | 'capstone'; execution?: { enabled: boolean; usageEnabled?: boolean; simulatorEnabled?: boolean }; files: string[]; datasets: string[]; expectedBehaviour: string; hints: string[]; durationMinutes?: number; difficulty?: string; moduleLabel?: string; lessonLabel?: string; reference?: string; assessments?: Assessment[]; run?: { kind: 'pythonModule'; module: string; args: string[]; interactive: boolean; requiresLlm?: boolean; requiresEmbedding?: boolean } }
 export type Assessment = { id: string; kind: 'manual'; label: string } | { id: string; kind: 'multipleChoice'; question: string; options: string[]; answer: number } | { id: string; kind: 'pytest'; targets: string[] } | { id: string; kind: 'expectedOutput'; text: string } | { id: string; kind: 'json'; requiredKeys: string[] };
+/** Explicit capability gate: capstone kind AND execution enabled AND simulator capability enabled. */
+export function capstoneSimulatorEnabled(lesson: Pick<Lesson, 'kind' | 'execution'>): boolean {
+  return lesson.kind === 'capstone' && lesson.execution?.enabled === true && lesson.execution?.simulatorEnabled === true;
+}
 export interface Course { schemaVersion: 1; id: string; version: string; title: string; description: string; overview: string; projectRoot: string; lessons: Lesson[]; runtime?: { kind: 'python'; minMajorMinor: '3.12'; requirements: string | null; imports: string[] } }
 export interface ContentProvider { listCourses(): Promise<Course[]>; readText(course: Course, path: string): Promise<string>; projectFiles(course: Course): Promise<{ path: string; data: Buffer }[]> }
 
