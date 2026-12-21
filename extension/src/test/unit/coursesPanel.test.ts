@@ -2,6 +2,7 @@ import { test } from 'node:test';import { strict as assert } from 'node:assert';
 import { loadBundledCourse } from '../../content/catalogue';
 import { CoursesViewOptions, lessonLabel, renderCoursesHtml } from '../../ui/coursesView';
 const course = loadBundledCourse(join(__dirname,'..','..','..','resources','courses','agentic-ai'));
+const second = loadBundledCourse(join(__dirname,'..','..','..','resources','courses','data-basics'));
 const open: CoursesViewOptions = { expanded: {} };
 const record = { schemaVersion: 1 as const, courseId: course.id, courseVersion: course.version, projectId: 'p', lessons: {
   'l01-concepts': { status: 'completed' as const, attempts: 1, results: {}, updatedAt: '' },
@@ -36,6 +37,14 @@ test('courses panel shows zero progress without a project and keeps collapse sta
   assert.doesNotMatch(html, /class="lesson[^"]*is-selected"/);
   assert.doesNotMatch(html, /aria-pressed="true"/);
   assert.doesNotMatch(html, /chip green|chip amber/);
+});
+test('courses panel exposes the second course and routes lesson messages with course identity', () => {
+  const html = renderCoursesHtml([course, second], record, open, 'n');
+  assert.match(html, /data-course="agentic-ai"/);
+  assert.match(html, /data-course="data-basics"/);
+  assert.match(html, /Local lookup/);
+  assert.match(html, /courseId:courseId\(row\)/);
+  assert.match(html, /courseId:courseId\(play\)/);
 });
 test('courses panel escapes titles and labels lessons without a number', () => {
   const unsafe = { ...course, title: 'Course <script>alert(1)</script>', lessons: [{ ...course.lessons[3], title: 'Intro & "basics" <b>x</b>' }] };

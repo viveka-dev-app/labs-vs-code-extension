@@ -5,12 +5,13 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BundledContentProvider } from '../../content/bundled';
+import { createProject, readProject } from '../../workspace/project';
 import { createRunTrace, finishRunTrace, loadLessonTraces } from '../../trace/persistence';
 import { TraceFileTailer } from '../../trace/tailer';
 import { TraceStore } from '../../trace/store';
 import { replaySteps, summaryModel } from '../../trace/projection';
 
-const fixture = join(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'new-course');
+const fixture = join(__dirname, '..', '..', '..', 'resources', 'courses', 'data-basics');
 
 test('second course packages helper and saved success/error traces drive Flow and Summary', async t => {
   const python = ['python3.14', 'python3.13', 'python3.12', 'python3', 'python'].find(command => spawnSync(command, ['--version'], { encoding: 'utf8' }).status === 0);
@@ -61,5 +62,19 @@ test('second course packages helper and saved success/error traces drive Flow an
       assert.equal(summary.roots[0].targetId, 'tool:catalogue');
       assert.equal(summary.failedAttempts, failure ? 1 : 0);
     }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('second course creates a distinct project identity and reviewed files', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'viveka-data-basics-project-'));
+  try {
+    const provider = new BundledContentProvider(fixture);
+    const [course] = await provider.listCourses();
+    const identity = await createProject(provider, course, root);
+    assert.equal(identity.courseId, 'data-basics');
+    assert.equal((await readProject(root, course)).projectId, identity.projectId);
+    assert.equal(readFileSync(join(root, 'lessons', 'intro.py'), 'utf8').includes('recorder.observed_call'), true);
+    const agentic = (await new BundledContentProvider(join(__dirname, '..', '..', '..', 'resources', 'courses', 'agentic-ai')).listCourses())[0];
+    await assert.rejects(readProject(root, agentic), /does not match/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });

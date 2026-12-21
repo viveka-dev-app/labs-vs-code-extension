@@ -8,7 +8,7 @@ export class CoursesPanel implements vscode.WebviewViewProvider {
   static readonly viewId = 'viveka.courses';
   private view?: vscode.WebviewView;
   private progress?: CourseProgress;
-  constructor(private readonly courses: Course[], private readonly state: vscode.Memento, private readonly selectedLessonId: () => string | undefined, private readonly onOpen: (lessonId: string) => Promise<void>, private readonly onRun: (lessonId: string) => Promise<void>) {}
+  constructor(private readonly courses: Course[], private readonly state: vscode.Memento, private readonly selectedLessonId: () => string | undefined, private readonly onOpen: (courseId: string, lessonId: string) => Promise<void>, private readonly onRun: (courseId: string, lessonId: string) => Promise<void>) {}
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
     view.webview.options = { enableScripts: true, localResourceRoots: [] };
@@ -16,9 +16,10 @@ export class CoursesPanel implements vscode.WebviewViewProvider {
     view.webview.onDidReceiveMessage((message: unknown) => {
       if (!message || typeof message !== 'object') return;
       const value = message as Record<string, unknown>;
-      const lessonId = typeof value.lessonId === 'string' && this.courses.some(c => c.lessons.some(l => l.id === value.lessonId)) ? value.lessonId : undefined;
-      if ((value.type === 'openLesson' || value.type === 'runLesson') && lessonId) {
-        const action = value.type === 'openLesson' ? this.onOpen(lessonId) : this.onRun(lessonId);
+      const course = typeof value.courseId === 'string' ? this.courses.find(c => c.id === value.courseId) : undefined;
+      const lessonId = typeof value.lessonId === 'string' && course?.lessons.some(l => l.id === value.lessonId) ? value.lessonId : undefined;
+      if ((value.type === 'openLesson' || value.type === 'runLesson') && course && lessonId) {
+        const action = value.type === 'openLesson' ? this.onOpen(course.id, lessonId) : this.onRun(course.id, lessonId);
         void action.then(() => this.refresh()).catch(error => void vscode.window.showErrorMessage(String(error)));
       }
       if (value.type === 'setOpen' && typeof value.open === 'boolean' && value.scope === 'course') {

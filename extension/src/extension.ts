@@ -28,11 +28,22 @@ function lessonMarkdown(lesson: Lesson, body: string): string {
   return `# ${lesson.title}\n\n## Objectives\n${list(lesson.objectives)}\n\n## Prerequisites\n${list(lesson.prerequisites)}\n\n## Instructions\n${list(lesson.instructions)}\n\n## Starter files\n${list(lesson.files)}\n\n## Datasets\n${list(lesson.datasets)}\n\n## Expected behaviour\n${lesson.expectedBehaviour}\n\n## Hints\n${list(lesson.hints)}\n\n${lesson.videoUrl ? `[Watch video](${lesson.videoUrl})\n\n` : ''}---\n\n${body}`;
 }
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  const provider = new BundledContentProvider(join(context.extensionPath, 'resources', 'courses', 'agentic-ai'));
-  let courses: Course[] = [];
-  try { courses = await provider.listCourses(); }
-  catch (error) { void vscode.window.showErrorMessage(`Viveka Labs could not load its bundled course: ${String(error)}`); }
-  const course = courses[0];
+  const courseRoots = (await readdir(join(context.extensionPath, 'resources', 'courses'), { withFileTypes: true }))
+    .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
+  const providers = new Map(courseRoots.map(id => [id, new BundledContentProvider(join(context.extensionPath, 'resources', 'courses', id))]));
+  const courses: Course[] = [];
+  for (const [id, bundled] of providers) {
+    try { const loaded = await bundled.listCourses(); if (loaded[0]?.id !== id) throw new Error('Course identity does not match bundle directory.'); courses.push(...loaded); }
+    catch (error) { void vscode.window.showErrorMessage(`Viveka Labs could not load ${id}: ${String(error)}`); }
+  }
+  const lessonIds = courses.flatMap(c => c.lessons.map(l => l.id));
+  if (new Set(lessonIds).size !== lessonIds.length) throw new Error('Bundled lesson IDs must be unique across courses.');
+  let course = courses[0];
+  const openFolder = vscode.workspace.workspaceFolders?.[0];
+  if (vscode.workspace.isTrusted && vscode.workspace.workspaceFolders?.length === 1 && openFolder?.uri.scheme === 'file') {
+    for (const candidate of courses) { try { await readProject(openFolder.uri.fsPath, candidate); course = candidate; break; } catch { /* another course or no project */ } }
+  }
+  let provider = providers.get(course?.id ?? '') ?? providers.values().next().value!;
   const progressRepo = new LocalProgressRepository(context.globalState);
   const assessments = new BasicAssessmentProvider();
   const traceStore = new TraceStore();
@@ -74,7 +85,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   }, async (url, lessonId) => {
     const lesson = course?.lessons.find(l => l.id === lessonId);
     if (lesson?.videoUrl === url || ((lesson?.video?.kind === 'external' || lesson?.video?.kind === 'approvedEmbed') && lesson.video.uri === url)) await vscode.env.openExternal(vscode.Uri.parse(url));
-  }, join(context.extensionPath, 'resources', 'courses', 'agentic-ai'));
+  }, join(context.extensionPath, 'resources', 'courses', course?.id ?? courseRoots[0] ?? ''));
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(LessonPanel.viewId,panel));
   panel.onTraceAction = (message) => {
     const m = message as Record<string, unknown>;
@@ -163,8 +174,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
   context.subscriptions.push(vscode.commands.registerCommand('viveka.openLabGuide', async () => vscode.commands.executeCommand(`${LessonPanel.viewId}.focus`)));
   const coursesPanel = new CoursesPanel(courses, context.workspaceState, () => panel.currentLessonId,
-    async lessonId => { await vscode.commands.executeCommand('viveka.openLesson', lessonId); },
-    async lessonId => { await vscode.commands.executeCommand('viveka.openLesson', lessonId); await vscode.commands.executeCommand('viveka.runLesson', lessonId); });
+    async (courseId, lessonId) => { if (selectCourse(courseId)) await vscode.commands.executeCommand('viveka.openLesson', lessonId); },
+    async (courseId, lessonId) => { if (selectCourse(courseId)) { await vscode.commands.executeCommand('viveka.openLesson', lessonId); await vscode.commands.executeCommand('viveka.runLesson', lessonId); } });
+  function selectCourse(id: string): boolean {
+    const selected = courses.find(candidate => candidate.id === id);
+    const source = providers.get(id);
+    if (!selected || !source) { void vscode.window.showErrorMessage('Unknown or unavailable Viveka course.'); return false; }
+    if (course && course.id !== id && activeTailers.size) {
+      void vscode.window.showWarningMessage('Wait for the current lesson run to finish before switching courses.');
+      return false;
+    }
+    course = selected; provider = source;
+    panel.setAssetRoot(join(context.extensionPath, 'resources', 'courses', id));
+    coursesPanel.refresh();
+    return true;
+  }
   context.subscriptions.push(vscode.window.registerWebviewViewProvider(CoursesPanel.viewId, coursesPanel));
   async function progress() { if (!course) throw new Error('Course unavailable.'); const root=await projectRoot(); const identity=await readProject(root,course); return progressRepo.load(course,identity.projectId); }
   async function selectedLesson(id?: string) { if (!course) throw new Error('Course unavailable.'); let last: string|undefined; try{last=(await progress()).lastLesson;}catch{/* first lesson remains available without a project */}return course.lessons.find(l=>l.id===(id??panel.currentLessonId??last)) ?? course.lessons[0]; }
@@ -536,7 +560,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     return course.lessons[0];
   }
   context.subscriptions.push(vscode.commands.registerCommand('viveka.openCourse', async (id?: string) => {
-    if (!course || (id && id !== course.id)) { void vscode.window.showErrorMessage('Unknown or unavailable Viveka course.'); return; }
+    if (id && !selectCourse(id)) return;
+    if (!course) { void vscode.window.showErrorMessage('Unknown or unavailable Viveka course.'); return; }
     try { await show(`/course/${course.id}`, course.title, `# ${course.title}\n\n${course.description}\n\n${await provider.readText(course, course.overview)}`); }
     catch (error) { void vscode.window.showErrorMessage(`Could not open course: ${String(error)}`); }
     const lesson = await defaultCourseLesson();
@@ -545,6 +570,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   let pendingLessonId: string | undefined;
   context.subscriptions.push(vscode.commands.registerCommand('viveka.openLesson', async (id?: string) => {
     if (!course) { void vscode.window.showErrorMessage('The bundled course is unavailable.'); return; }
+    if (id && !course.lessons.some(candidate => candidate.id === id)) {
+      const owner = courses.find(candidate => candidate.lessons.some(lesson => lesson.id === id));
+      if (owner) selectCourse(owner.id);
+    }
     let lesson = id ? course.lessons.find(candidate => candidate.id === id) : undefined;
     if (!id) lesson = (await vscode.window.showQuickPick(course.lessons.map(candidate => ({ label: candidate.title, lesson: candidate })), { placeHolder: 'Choose a Viveka lesson' }))?.lesson;
     if (!lesson) { if (id) void vscode.window.showErrorMessage('Unknown Viveka lesson.'); return; }
@@ -591,14 +620,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   context.subscriptions.push(vscode.commands.registerCommand('viveka.continueLearning', () => report(async()=>{const l=await selectedLesson(); await vscode.commands.executeCommand('viveka.openLesson',l.id);} )));
   for(const [command,offset] of [['viveka.previousLesson',-1],['viveka.nextLesson',1]] as const) context.subscriptions.push(vscode.commands.registerCommand(command,()=>report(async()=>{const l=await selectedLesson(); const next=adjacent(course,l.id,offset as -1|1); if(next) await vscode.commands.executeCommand('viveka.openLesson',next.id);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.openSource',()=>report(async()=>{const l=await selectedLesson(); const root=await projectRoot(); const file=await safeProjectFile(root,l.files[0]); await vscode.window.showTextDocument(vscode.Uri.file(file));})));
-  context.subscriptions.push(vscode.commands.registerCommand('viveka.viewReference',()=>report(async()=>{const l=await selectedLesson(); if(!l.reference)throw new Error('No reference available.'); await vscode.window.showTextDocument(vscode.Uri.file(join(context.extensionPath,'resources','courses','agentic-ai',l.reference)),{preview:true});})));
+  context.subscriptions.push(vscode.commands.registerCommand('viveka.viewReference',()=>report(async()=>{const l=await selectedLesson(); if(!l.reference)throw new Error('No reference available.'); await vscode.window.showTextDocument(vscode.Uri.file(join(context.extensionPath,'resources','courses',course.id,l.reference)),{preview:true});})));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.revealHint',()=>report(async()=>{const l=await selectedLesson(); const key=`viveka.hint.${course.version}.${l.id}`; const n=context.workspaceState.get<number>(key)??0; if(n>=l.hints.length){void vscode.window.showInformationMessage('No more hints.');return;} await context.workspaceState.update(key,n+1); void vscode.window.showInformationMessage(`Hint ${n+1}: ${l.hints[n]}`);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.assessLesson',()=>report(async()=>{const l=await selectedLesson();const record=await progress();const p=lessonProgress(record,l);for(const a of l.assessments??[]){if(a.kind==='pytest')continue;let answer:unknown;if(a.kind==='manual'){answer=(await vscode.window.showQuickPick(['I reviewed the evidence','Not yet']))==='I reviewed the evidence';}else if(a.kind==='multipleChoice'){answer=(await vscode.window.showQuickPick(a.options.map((label,i)=>({label,i}))))?.i;}else answer=await vscode.window.showInputBox({prompt:a.kind==='json'?'Paste JSON for structural validation':'Paste deterministic output for validation'});if(answer===undefined)return;const result=await assessments.evaluate(a,answer);p.results[a.id]=result.passed;void vscode.window.showInformationMessage(result.feedback);}p.updatedAt=new Date().toISOString();record.lessons[l.id]=p;await saveProgress(record);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.runChecks',()=>report(async()=>{const l=await selectedLesson();const root=await projectRoot();const record=await progress();const p=lessonProgress(record,l);for(const a of l.assessments??[]){if(a.kind!=='pytest')continue;const result=await runPytest(root,a.targets);p.results[a.id]=result.passed;void vscode.window.showInformationMessage(result.feedback);}p.updatedAt=new Date().toISOString();record.lessons[l.id]=p;await saveProgress(record);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.markComplete',()=>report(async()=>{const l=await selectedLesson();const record=await progress();const p=lessonProgress(record,l);if(!canComplete(l,p))throw new Error('Complete all required assessments before marking this lesson complete.');p.status='completed';p.updatedAt=new Date().toISOString();record.lessons[l.id]=p;await saveProgress(record);void vscode.window.showInformationMessage(`${l.title} complete. Course ${completionPercentage(course,record)}%.`);const next=adjacent(course,l.id,1);if(next)await vscode.commands.executeCommand('viveka.openLesson',next.id);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.courseProgress',()=>report(async()=>{let record: Awaited<ReturnType<typeof progress>>;try{record=await progress();}catch{void vscode.window.showInformationMessage('Create or open a Viveka project to track course progress.');return;}void vscode.window.showInformationMessage(`${course.title}: ${completionPercentage(course,record)}% complete. Capstone: ${lessonProgress(record,course.lessons.at(-1)!).status}.`);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.resetProgress',()=>report(async()=>{const l=await selectedLesson();const answer=await vscode.window.showWarningMessage(`Reset progress for ${l.title}?`,{modal:true},'Reset');if(answer!=='Reset')return;const record=await progress();delete record.lessons[l.id];await saveProgress(record);} )));
-  context.subscriptions.push(vscode.commands.registerCommand('viveka.resetLesson',()=>report(async()=>{const l=await selectedLesson();if(!l.reference)throw new Error('No reviewed starter copy available.');const root=await projectRoot();const target=await safeProjectFile(root,l.files[0]);const answer=await vscode.window.showWarningMessage(`Back up and restore ${l.files[0]} from the bundled starter? Current edits will be copied to .viveka/backups.`,{modal:true},'Back Up and Reset');if(answer!=='Back Up and Reset')return;const backup=join(root,'.viveka','backups',`${l.id}-${Date.now()}.py`);await mkdir(join(root,'.viveka','backups'),{recursive:true});await copyFile(target,backup);await copyFile(join(context.extensionPath,'resources','courses','agentic-ai',l.reference),target);void vscode.window.showInformationMessage(`Starter restored. Backup: ${backup}`);} )));
+  context.subscriptions.push(vscode.commands.registerCommand('viveka.resetLesson',()=>report(async()=>{const l=await selectedLesson();if(!l.reference)throw new Error('No reviewed starter copy available.');const root=await projectRoot();const target=await safeProjectFile(root,l.files[0]);const answer=await vscode.window.showWarningMessage(`Back up and restore ${l.files[0]} from the bundled starter? Current edits will be copied to .viveka/backups.`,{modal:true},'Back Up and Reset');if(answer!=='Back Up and Reset')return;const backup=join(root,'.viveka','backups',`${l.id}-${Date.now()}.py`);await mkdir(join(root,'.viveka','backups'),{recursive:true});await copyFile(target,backup);await copyFile(join(context.extensionPath,'resources','courses',course.id,l.reference),target);void vscode.window.showInformationMessage(`Starter restored. Backup: ${backup}`);} )));
   context.subscriptions.push(vscode.commands.registerCommand('viveka.clearTraceHistory',()=>report(async()=>{
     if(!vscode.workspace.isTrusted)throw new Error('Trust this workspace to clear trace history.');
     const root=await projectRoot();

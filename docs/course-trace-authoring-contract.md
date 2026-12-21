@@ -53,12 +53,12 @@ This records the observed lesson-to-tool request, a return only when the functio
 From the repository root, run the provider-free example with a reviewed Python interpreter:
 
 ```text
-python extension/scripts/validate_course_trace.py extension/src/test/fixtures/new-course intro
-python extension/scripts/validate_course_trace.py extension/src/test/fixtures/new-course intro --module-arg=--fail --expect-failure
+python extension/scripts/validate_course_trace.py extension/resources/courses/data-basics intro
+python extension/scripts/validate_course_trace.py extension/resources/courses/data-basics intro --module-arg=--fail --expect-failure
 ```
 
 For your course, replace the course path and lesson ID. The command executes the manifest's reviewed module in the course project, sets a temporary run ID and trace path, omits provider credentials, and checks producer order, IDs, matching starts/endings, parent links and returns. It refuses lessons marked as needing an LLM or embedding provider. Run it only on trusted local source. It does not prove UI layout or provider usage; the extension's normalizer still performs its own validation before saving.
 
-The [Data Basics fixture](../extension/src/test/fixtures/new-course/course.json) is a complete second-course package and includes an exact copy of the shared helper. The unit test checks the two copies match, then verifies both a successful and failed local run through ingestion, persistence, reload, Flow replay and Summary projection.
+The [Data Basics course](../extension/resources/courses/data-basics/course.json) is a complete synthetic second-course package and includes an exact copy of the shared helper. The unit test checks the two copies match, then verifies both a successful and failed local run through ingestion, persistence, reload, Flow replay and Summary projection.
 
-**Current product limit:** the extension activation still selects the bundled Agentic AI course. The second course proves the authoring and trace pipeline, but it is not selectable in the installed extension. Supporting multiple bundled or installed courses requires a separate course selection and project-routing milestone.
+The extension discovers bundled course directories and shows Data Basics in the Courses view. Select **Local lookup** to read it; use **Create Project** from its guide to create a separate Data Basics project, then prepare Python before running it. Existing Agentic AI projects remain tied to Agentic AI. Installing arbitrary course packages is outside this increment.

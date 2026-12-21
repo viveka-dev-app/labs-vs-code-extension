@@ -833,7 +833,11 @@ export class LessonPanel implements vscode.WebviewViewProvider {
   private current?: {course: Course; lesson: Lesson; body: string; state: LessonViewState};
   private expanded = new Set<string>(['guide']);
   public onTraceAction?: (message: Record<string, unknown>) => void;
-  constructor(private readonly onAction: (action: string, lessonId: string) => Promise<void>, private readonly onVideo: (url: string, lessonId: string) => Promise<void>, private readonly assetRoot?: string) {}
+  constructor(private readonly onAction: (action: string, lessonId: string) => Promise<void>, private readonly onVideo: (url: string, lessonId: string) => Promise<void>, private assetRoot?: string) {}
+  setAssetRoot(root: string): void {
+    this.assetRoot = root;
+    if (this.view) this.view.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.file(root)] };
+  }
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view=view;
     view.webview.options={enableScripts:true,localResourceRoots:this.assetRoot?[vscode.Uri.file(this.assetRoot)]:[]};

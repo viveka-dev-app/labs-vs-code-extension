@@ -42,16 +42,17 @@ export async function run(): Promise<void> {
   assert.match(inlineModels,/<option value="model-a">Model A<\/option>/);
   assert.ok(!setupHtml.includes('api_key'));
   const course = loadBundledCourse(join(__dirname,'..','..','..','resources','courses','agentic-ai'));
-  const secondRoot=join(__dirname,'..','..','..','src','test','fixtures','new-course');
+  const secondRoot=join(__dirname,'..','..','..','resources','courses','data-basics');
   const [secondCourse]=await new BundledContentProvider(secondRoot).listCourses();
   const secondHtml=renderLessonHtml(secondCourse,secondCourse.lessons[0],await new BundledContentProvider(secondRoot).readText(secondCourse,secondCourse.lessons[0].content),{projectReady:false,trusted:true,provider:'No provider',revealedHints:0},'testnonce');
   assert.match(secondHtml,/data-section="flow"/);
   assert.match(secondHtml,/Local lookup/);
   assert.doesNotThrow(()=>new Script(secondHtml.match(/<script nonce="testnonce">([\s\S]*?)<\/script>/)?.[1] ?? ''));
-  const coursesHtml=renderCoursesHtml([course],undefined,{expanded:{}},'testnonce');
+  const coursesHtml=renderCoursesHtml([course,secondCourse],undefined,{expanded:{}},'testnonce');
   assert.match(coursesHtml,/class="lesson /);
   assert.match(coursesHtml,/0 of 15 done/);
   assert.match(coursesHtml,/data-course="agentic-ai"/);
+  assert.match(coursesHtml,/data-course="data-basics"/);
   const html = renderLessonHtml(course,course.lessons[0],'## A <script>alert(1)</script>',{projectReady:false,trusted:true,provider:'No provider',revealedHints:0},'testnonce');
   assert.match(html,/data-action="createProject"/);
   assert.match(html,/data-action="runLesson" disabled/);
@@ -76,7 +77,8 @@ export async function run(): Promise<void> {
   const embeddedScript=embeddedHtml.match(/<script nonce="testnonce">([\s\S]*?)<\/script>/)?.[1];
   assert.ok(embeddedScript);
   assert.doesNotThrow(()=>new Script(embeddedScript));
-  for (const marker of ['id="play-step"','id="flow-breadcrumb"','id="flow-connections"','function replaySteps(','function flowNodeStats(','function flowCallInfo(','function makeGroupNode(','data-open-source','prefers-reduced-motion','Compact view','function summaryModel(','function chronologicalRows(','id="chrono-load-more"','data-summary-toggle','data-summary-more-roots','Unassociated interactions','Run diagnostics','Concurrency unknown']) assert.ok(embeddedScript.includes(marker), `Lab Guide script missing ${marker}`);
+  for (const marker of ['id="play-step"','id="flow-breadcrumb"','id="flow-connections"','id="chrono-load-more"']) assert.ok(embeddedHtml.includes(marker), `Lab Guide HTML missing ${marker}`);
+  for (const marker of ['function replaySteps(','function flowNodeStats(','function flowCallInfo(','function makeGroupNode(','data-open-source','prefers-reduced-motion','Compact view','function summaryModel(','function chronologicalRows(','data-summary-toggle','data-summary-more-roots','Unassociated interactions','Run diagnostics','Concurrency unknown']) assert.ok(embeddedScript.includes(marker), `Lab Guide script missing ${marker}`);
   const failedHtml=renderLessonHtml(course,course.lessons[0],'',{projectReady:false,trusted:true,provider:'',revealedHints:0,contentError:'missing <asset>'},'testnonce');
   assert.match(failedHtml,/Retry guide/);
   assert.match(failedHtml,/missing &lt;asset&gt;/);
@@ -93,4 +95,9 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand('viveka.openCourse');
   const overview = await vscode.workspace.openTextDocument(vscode.Uri.from({ scheme: 'viveka-lesson', path: '/course/agentic-ai' }));
   assert.match(overview.getText(), /Agentic AI Engineering/);
+  await vscode.commands.executeCommand('viveka.openCourse','data-basics');
+  const secondOverview = await vscode.workspace.openTextDocument(vscode.Uri.from({ scheme: 'viveka-lesson', path: '/course/data-basics' }));
+  assert.match(secondOverview.getText(), /Data Basics/);
+  const secondLesson = await vscode.workspace.openTextDocument(vscode.Uri.from({ scheme: 'viveka-lesson', path: '/lesson/intro' }));
+  assert.match(secondLesson.getText(), /Local lookup/);
 }
