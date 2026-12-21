@@ -696,3 +696,15 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 **Implemented:** Added `execution` blocks to `l08-database`, `l09-rag`, `l09-embeddings` (`usageEnabled: false`), `l10-graph`, `l11-multiagent`, `l12-mcp`, `l13-approval` and `l14-eval`. Kept course version 1.0.4 so existing 1.0.4 test projects keep their identity and can load saved traces. Added `observed_call` instrumentation to the 08 CSV lookup, 10 graph nodes and sales tool, 12 MCP fetch and sales check, and 09a embedding call; `observed_call` now labels `lesson` source as orchestrator. Replaced the catalogue test with a check that every runnable lesson enables execution flow.
 
 **Commands and actual results:** `npm run compile` passed; `npm run lint` passed; `npm run test:unit` passed 80/80. A temporary copy of the bundled project ran l08, l10 and l12 with the existing local venv and emitted 70 events (10 invocations with parent links). No live provider or Ollama call was made. Extension-host and visual checks were not run. Existing projects keep their old lesson source copies; to get the new instrumentation for 08, 10, 12 and 09a, create a new project or copy from the bundled reference. Their existing saved traces for 09, 11, 13 and 14 will load with the manifest fix.
+
+## LG2 trace edge-case repair — 21 December 2026
+
+**Selected milestone:** LG2 follow-up for tool failure lifecycle and Lesson 10 branch attribution.
+
+**Changed files:** `extension/resources/courses/agentic-ai/project/viveka/agent.py`, `project/lessons/l10_graph.py`, `reference/l10_graph.py`, `extension/src/test/python/{trace_stub,lesson_graph_trace_stub}.py`, and this status file.
+
+**Implemented:** Unexpected tool exceptions now emit a failed tool invocation ending and propagate to the agent; no return interaction is invented. Lesson 10 records `escalate` or `normal` branch lifecycle only when that route runs, and tags its node invocation with the selected branch.
+
+**Commands and actual results:** `npm run compile` and `npm run lint` passed; `npm run test:unit` passed 80/80. `python3.14 extension/src/test/python/trace_stub.py` passed with 123 events and four failed attempts. The local course venv ran `lesson_graph_trace_stub.py` with 46 events and two selected branches, and `graph_trace_stub.py` with 49 events. The system Python lacked `pydantic`, so graph checks used the existing course venv. No provider call or Extension Development Host check was run.
+
+**Unresolved:** Existing student project copies need the updated source to gain this instrumentation. Live UI replay and provider behavior remain unverified. **Next recommended milestone:** LG2/LG3 host visual and interaction verification, then product-owner review.

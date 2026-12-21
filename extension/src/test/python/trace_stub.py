@@ -72,6 +72,18 @@ with tempfile.TemporaryDirectory(prefix='viveka-python-stub-') as directory:
         pass
     else:
         raise AssertionError('Failure path did not raise')
+    original_sales = agent.get_sales
+    def broken_sales(_region):
+        raise OSError('synthetic tool failure')
+    agent.get_sales = broken_sales
+    try:
+        agent.run_agent('North sales?')
+    except OSError:
+        pass
+    else:
+        raise AssertionError('Unexpected tool failure did not propagate')
+    finally:
+        agent.get_sales = original_sales
     def parallel(branch):
         with core.observed_call('workflow', f'node:{branch}', branch, 'agent', branch_id=branch):
             core.chat([{'role': 'user', 'content': 'branch request'}])
@@ -83,7 +95,7 @@ with tempfile.TemporaryDirectory(prefix='viveka-python-stub-') as directory:
     assert [event['producerSequence'] for event in events] == list(range(1, len(events) + 1))
     assert all(event['runId'] == os.environ['VIVEKA_RUN_ID'] for event in events)
     agent_starts = [event for event in events if event['type'] == 'invocation.started' and event['targetId'] == 'agent']
-    assert len(agent_starts) == 3
+    assert len(agent_starts) == 4
     agent_ids = {event['invocationId'] for event in agent_starts}
     child_starts = [event for event in events if event['type'] == 'invocation.started' and event['targetId'] in ('llm', 'tool:get_sales')]
     branch_ids = {event['invocationId'] for event in events if event['type'] == 'invocation.started' and event['targetId'].startswith('node:')}
@@ -91,7 +103,11 @@ with tempfile.TemporaryDirectory(prefix='viveka-python-stub-') as directory:
     assert len([event for event in events if event['type'] == 'interaction' and event['channelId'] == 'agent->lesson']) == 2
     failed = [event for event in events if event['type'] == 'invocation.ended' and event['status'] == 'failed']
     assert failed and any(event['error']['message'] == 'synthetic provider failure' for event in failed)
-    assert len([event for event in events if event['type'] == 'usage.updated']) == 6
+    tool_failures = [event for event in failed if event['error']['message'] == 'synthetic tool failure']
+    assert len(tool_failures) == 2
+    tool_failure = next(event for event in tool_failures if event['invocationId'] not in agent_ids)
+    assert not any(event['type'] == 'interaction' and event.get('invocationId') == tool_failure['invocationId'] for event in events)
+    assert len([event for event in events if event['type'] == 'usage.updated']) == 7
     assert {event['branchId'] for event in events if event['type'] == 'branch.started'} == {'branch-a', 'branch-b'}
     assert all(event.get('branchId') in {'branch-a', 'branch-b'} for event in child_starts if event['parentInvocationId'] in branch_ids)
     if len(sys.argv) > 1:

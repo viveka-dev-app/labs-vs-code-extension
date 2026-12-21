@@ -21,7 +21,8 @@ def normal(s):
 
 def traced(fn):
     def wrapped(s):
-        with observed_call('lesson', f'node:{fn.__name__}', fn.__name__, 'agent'):
+        branch = fn.__name__ if fn.__name__ in ('escalate', 'normal') else None
+        with observed_call('lesson', f'node:{fn.__name__}', fn.__name__, 'agent', branch_id=branch):
             return fn(s)
     return wrapped
 

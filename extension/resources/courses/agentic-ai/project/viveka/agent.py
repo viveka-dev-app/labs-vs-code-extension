@@ -84,6 +84,12 @@ def _run_agent(question, llm, max_rounds):
                 _emit('invocation.ended', invocationId=tool_invocation, attemptId=tool_attempt,
                       status='failed', durationMs=0,
                       error={'category':'runtime','type':type(exc).__name__,'message':str(exc),'origin':'runtime'})
+            except Exception as exc:
+                _emit('invocation.ended', invocationId=tool_invocation, attemptId=tool_attempt,
+                      status='failed', durationMs=0,
+                      error={'category':'runtime','type':type(exc).__name__,
+                             'message':_safe_text(exc),'origin':'runtime'})
+                raise
             messages.append({'role': 'tool', 'tool_call_id': call.id,
                              'content': json.dumps(result)})
     raise RuntimeError('Agent exceeded the tool-round budget')
