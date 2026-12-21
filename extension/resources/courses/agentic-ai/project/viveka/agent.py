@@ -1,8 +1,11 @@
 import json
 import uuid
 import time
-from viveka.core import chat, trace, _emit, _safe_text, TRACE_INVOCATION
+from viveka.core import chat, trace
+from viveka_trace import recorder, invocation_context
 from viveka.sales import SalesArgs, get_sales
+
+_emit = recorder.emit
 
 TOOLS = [{'type': 'function', 'function': {
     'name': 'get_sales',
@@ -21,23 +24,21 @@ def run_agent(question, llm=chat, max_rounds=4):
           sourceId='lesson', targetId='agent', channelId='lesson->agent',
           operation='run_agent', attemptNumber=1)
     started = time.monotonic()
-    token = TRACE_INVOCATION.set(invocation_id)
-    try:
-        result = _run_agent(question, llm, max_rounds)
-        _emit('interaction', sourceId='agent', targetId='lesson', channelId='agent->lesson',
-              kind='return', label='Agent result', outcome='ok', invocationId=invocation_id,
-              attemptId=attempt_id)
-        _emit('invocation.ended', invocationId=invocation_id, attemptId=attempt_id,
-              status='succeeded', durationMs=round(1000 * (time.monotonic() - started)))
-        return result
-    except Exception as exc:
-        _emit('invocation.ended', invocationId=invocation_id, attemptId=attempt_id,
-              status='failed', durationMs=round(1000 * (time.monotonic() - started)),
-              error={'category':'runtime','type':type(exc).__name__,
-                     'message':_safe_text(exc),'origin':'runtime'})
-        raise
-    finally:
-        TRACE_INVOCATION.reset(token)
+    with invocation_context(invocation_id, 'agent'):
+        try:
+            result = _run_agent(question, llm, max_rounds)
+            _emit('interaction', sourceId='agent', targetId='lesson', channelId='agent->lesson',
+                  kind='return', label='Agent result', outcome='ok', invocationId=invocation_id,
+                  attemptId=attempt_id)
+            _emit('invocation.ended', invocationId=invocation_id, attemptId=attempt_id,
+                  status='succeeded', durationMs=round(1000 * (time.monotonic() - started)))
+            return result
+        except Exception as exc:
+            _emit('invocation.ended', invocationId=invocation_id, attemptId=attempt_id,
+                  status='failed', durationMs=round(1000 * (time.monotonic() - started)),
+                  error={'category':'runtime','type':type(exc).__name__,
+                         'message':recorder.safe_text(exc),'origin':'runtime'})
+            raise
 
 
 def _run_agent(question, llm, max_rounds):
@@ -88,7 +89,7 @@ def _run_agent(question, llm, max_rounds):
                 _emit('invocation.ended', invocationId=tool_invocation, attemptId=tool_attempt,
                       status='failed', durationMs=0,
                       error={'category':'runtime','type':type(exc).__name__,
-                             'message':_safe_text(exc),'origin':'runtime'})
+                             'message':recorder.safe_text(exc),'origin':'runtime'})
                 raise
             messages.append({'role': 'tool', 'tool_call_id': call.id,
                              'content': json.dumps(result)})

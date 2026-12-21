@@ -3,11 +3,12 @@ import json
 import os
 import urllib.request
 from math import sqrt
-from viveka.core import ROOT, observed_call
+from viveka.core import ROOT
+from viveka_trace import recorder
 
 
 def embed(texts):
-    with observed_call('lesson', 'model:ollama-embed', 'embed', 'model'):
+    with recorder.observed_call('lesson', 'model:ollama-embed', 'embed', 'model', source_kind='orchestrator'):
         body = json.dumps({'model':os.environ['VIVEKA_EMBED_MODEL'],'input':texts}).encode()
         req = urllib.request.Request('http://127.0.0.1:11434/api/embed', data=body,
                                      headers={'Content-Type':'application/json'})

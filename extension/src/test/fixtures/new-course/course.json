@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "data-basics",
+  "version": "0.1.0",
+  "title": "Data Basics Fixture",
+  "description": "Synthetic local trace authoring fixture.",
+  "overview": "content/overview.md",
+  "projectRoot": "project",
+  "lessons": [{
+    "id": "intro",
+    "title": "Local lookup",
+    "content": "content/intro.md",
+    "objectives": ["Observe a local call"],
+    "instructions": ["Run the synthetic lookup"],
+    "prerequisites": ["Python 3.12 or newer"],
+    "videoUrl": null,
+    "execution": {"enabled": true, "usageEnabled": false},
+    "files": ["lessons/intro.py", "lessons/__init__.py", "viveka_trace/__init__.py"],
+    "datasets": [],
+    "expectedBehaviour": "A local lookup returns a synthetic label.",
+    "hints": [],
+    "run": {"kind": "pythonModule", "module": "lessons.intro", "args": [], "interactive": false}
+  }],
+  "runtime": {"kind": "python", "minMajorMinor": "3.12", "requirements": null, "imports": []}
+}

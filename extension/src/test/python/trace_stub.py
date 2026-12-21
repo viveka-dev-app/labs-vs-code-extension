@@ -85,7 +85,8 @@ with tempfile.TemporaryDirectory(prefix='viveka-python-stub-') as directory:
     finally:
         agent.get_sales = original_sales
     def parallel(branch):
-        with core.observed_call('workflow', f'node:{branch}', branch, 'agent', branch_id=branch):
+        with core.recorder.observed_call('workflow', f'node:{branch}', branch, 'agent',
+                                         branch_id=branch, source_kind='orchestrator'):
             core.chat([{'role': 'user', 'content': 'branch request'}])
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(parallel, ['branch-a', 'branch-b']))

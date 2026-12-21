@@ -1,6 +1,6 @@
 from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
-from viveka.core import observed_call, TRACE_COMPONENT
+from viveka_trace import recorder, current_component
 from viveka.sales import get_sales
 
 class State(TypedDict, total=False):
@@ -9,7 +9,7 @@ class State(TypedDict, total=False):
     route: str
 
 def load(s):
-    with observed_call(TRACE_COMPONENT.get(), 'tool:get_sales', 'get_sales', 'tool'):
+    with recorder.observed_call(current_component(), 'tool:get_sales', 'get_sales', 'tool'):
         facts = get_sales(s['region'])
     return {'facts': facts}
 
@@ -22,7 +22,7 @@ def normal(s):
 def traced(fn):
     def wrapped(s):
         branch = fn.__name__ if fn.__name__ in ('escalate', 'normal') else None
-        with observed_call('lesson', f'node:{fn.__name__}', fn.__name__, 'agent', branch_id=branch):
+        with recorder.observed_call('lesson', f'node:{fn.__name__}', fn.__name__, 'agent', branch_id=branch, source_kind='orchestrator'):
             return fn(s)
     return wrapped
 

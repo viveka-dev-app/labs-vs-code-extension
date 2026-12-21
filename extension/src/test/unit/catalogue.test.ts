@@ -8,7 +8,9 @@ const root = join(__dirname, '..', '..', '..', 'resources', 'courses', 'agentic-
 test('bundled manifest has ordered lessons and reviewed files', async () => {
   const course = loadBundledCourse(root);
   assert.deepEqual(course.lessons.map(l => l.id), ['l01-concepts', 'l02-setup', 'l03-api', 'l04-agent', 'l05-tool-calling', 'l06-json', 'l07-memory', 'l08-database', 'l09-rag', 'l09-embeddings', 'l10-graph', 'l11-multiagent', 'l12-mcp', 'l13-approval', 'l14-eval', 'l15-capstone']);
-  assert.ok((await new BundledContentProvider(root).projectFiles(course)).length >= 20);
+  const files = await new BundledContentProvider(root).projectFiles(course);
+  assert.ok(files.length >= 20);
+  assert.ok(files.some(file => file.path === 'viveka_trace/__init__.py'));
 });
 test('malformed, future, duplicate and missing fields fail', () => {
   const course = loadBundledCourse(root);

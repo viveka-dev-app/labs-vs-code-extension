@@ -1,11 +1,11 @@
 """Synthetic local sales lookup for reading and editing; execution arrives in M2."""
 import csv
 from pathlib import Path
-from viveka.core import observed_call
+from viveka_trace import recorder
 
 
 def sales_for(region: str) -> dict[str, int] | None:
-    with observed_call('lesson', 'tool:csv_sales', 'sales_for', 'tool'):
+    with recorder.observed_call('lesson', 'tool:csv_sales', 'sales_for', 'tool', source_kind='orchestrator'):
         with (Path(__file__).parents[1] / "data" / "sales.csv").open(newline="") as source:
             for row in csv.DictReader(source):
                 if row["region"] == region:

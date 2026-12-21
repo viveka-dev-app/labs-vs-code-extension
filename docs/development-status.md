@@ -708,3 +708,51 @@ The lesson panel now uses the supplied compact sidebar palette, spacing, section
 **Commands and actual results:** `npm run compile` and `npm run lint` passed; `npm run test:unit` passed 80/80. `python3.14 extension/src/test/python/trace_stub.py` passed with 123 events and four failed attempts. The local course venv ran `lesson_graph_trace_stub.py` with 46 events and two selected branches, and `graph_trace_stub.py` with 49 events. The system Python lacked `pydantic`, so graph checks used the existing course venv. No provider call or Extension Development Host check was run.
 
 **Unresolved:** Existing student project copies need the updated source to gain this instrumentation. Live UI replay and provider behavior remain unverified. **Next recommended milestone:** LG2/LG3 host visual and interaction verification, then product-owner review.
+
+## New-course instrumentation authoring — step 1 — 21 December 2026
+
+**Selected milestone:** Step 1 of the product-owner-approved four-step new-course instrumentation plan: create a resumable tracker and authoring contract. Stopped at this boundary for review.
+
+**Changed files:** `docs/course-instrumentation-tracker.md`, `docs/course-trace-authoring-contract.md`, and this status file. No runtime or course code changed.
+
+**Implemented:** The tracker records scope, four exit checks, current decisions, and exact resume instructions. The contract documents the existing schema version 1 event meanings, extension-owned run lifecycle, manifest and environment inputs, a minimal current-API Python example, and provider-free validation expectations. It labels the reusable helper and validator as planned work.
+
+**Commands and actual results:** `git status --short` showed a clean working tree before this step. Read and compared `extension/src/trace/types.ts`, `extension/src/content/catalogue.ts`, runner trace environment in `extension/src/extension.ts`, bundled `course.json`, Python producer code, and `docs/IMPLEMENTATION.md`. Documentation-only work; compile, lint, and runtime tests were not run for this step.
+
+**Unresolved:** Shared helper extraction, Agentic AI migration, second-course proof, and new-course validation command remain pending. **Next recommended step:** Step 2, after review of the authoring contract.
+
+## New-course instrumentation authoring — step 2 — 21 December 2026
+
+**Selected milestone:** Step 2 of the approved four-step new-course instrumentation plan: shared Python producer. Stopped before migrating Agentic AI call sites.
+
+**Changed files:** `extension/resources/courses/agentic-ai/project/viveka_trace/__init__.py`, `extension/src/test/python/shared_trace_helper_stub.py`, `extension/src/test/unit/{trace,catalogue}.test.ts`, `docs/course-{instrumentation-tracker,trace-authoring-contract}.md`, and this status file.
+
+**Implemented:** Added a dependency-free, course-neutral `TraceRecorder` with schema version 1 JSONL emission, observed-call lifecycle, context accessors, worker-thread context binding, branch events, configured-key/pattern redaction, bounded payload conversion, and a write-failure counter. The existing bundled project packager includes the helper; a catalogue test verifies this. Existing `viveka.core` and lesson instrumentation remain in use until step 3.
+
+**Commands and actual results:** `python3.14 extension/src/test/python/shared_trace_helper_stub.py` passed with 62 events, 8 calls, 3 branches, and 2 deliberate write failures. `python3.14 -m py_compile` passed for the helper. `npm.cmd run compile` and `npm.cmd run lint` passed. `npm.cmd run test:unit` passed 81/81, including the new Python helper check. No live provider or Extension Development Host run was made.
+
+**Unresolved:** Agentic AI still uses the prior producer; behavior-preserving migration and comparison remain step 3. The helper is bundled as local Python source, not published as a distribution. A second-course packaging proof and validator command remain step 4. **Next recommended step:** Step 3 after review.
+
+## New-course instrumentation authoring — step 3 — 21 December 2026
+
+**Selected milestone:** Step 3 of the approved four-step plan: migrate Agentic AI instrumentation to the shared helper, then stop for review.
+
+**Changed files:** `extension/resources/courses/agentic-ai/project/viveka_trace/__init__.py`, `project/viveka/{core,agent,workflow}.py`, `project/lessons/{l08_database,l09_embeddings,l10_graph,l12_mcp}.py`, matching `reference/` lessons, `extension/src/test/python/{trace_stub,graph_trace_stub,compare_trace_semantics}.py`, `docs/course-{instrumentation-tracker,trace-authoring-contract}.md`, and this status file. Earlier step 1/2 files remain in the working tree.
+
+**Implemented:** `viveka.core` keeps its course-specific provider and legacy artifact functions but uses the shared recorder for canonical events. The agent uses shared invocation context; graph and lesson wrappers use the shared observed-call API. The helper exposes redacted diagnostic text, explicit invocation context for manual provider/tool events, and a run-scoped recorder. No schema change was made.
+
+**Commands and actual results:** Captured provider-free pre-migration and post-migration JSONL traces. `compare_trace_semantics.py` matched 17 calls/123 events for the agent stub and 7 calls/49 events for the graph stub, including parent, branch, channel, return, failure and usage meaning; generated IDs, times, durations and concurrent ordering are excluded. `graph_trace_stub.py` passed (49 events), `lesson_graph_trace_stub.py` passed (46 events, two selected branches), and a local Lesson 08 run passed. `run_course_checks.py` passed 12/12 deterministic course pytest tests from a disposable copy. Python compilation passed. `npm.cmd run compile` and `npm.cmd run lint` passed; `npm.cmd run test:unit` passed 81/81. No live provider or Extension Development Host check was run.
+
+**Unresolved:** New student projects receive the migrated code; existing projects retain their copies until explicitly updated. The second-course fixture, authoring validator command and host view proof remain step 4. **Next recommended step:** Step 4 after review.
+
+## New-course instrumentation authoring — step 4 — 21 December 2026
+
+**Selected milestone:** Step 4 of the approved plan: second-course local proof and repeatable author check. The four-step local instrumentation workflow is complete; host visual verification is blocked.
+
+**Changed files:** `extension/src/test/fixtures/new-course/`, `extension/scripts/validate_course_trace.py`, `extension/src/test/unit/newCourseTrace.test.ts`, `extension/src/test/suite/index.ts`, `docs/course-{trace-authoring-contract,instrumentation-tracker}.md`, and this status file. Earlier step 1–3 working-tree edits were preserved.
+
+**Implemented:** Added a complete synthetic Data Basics fixture with its own manifest, lesson and exact shared-helper copy. Added a provider-free validator command for a manifest-selected reviewed module and trace lifecycle. Automated tests exercise successful and failed Python runs, normalized ingestion, saved JSONL reload, Flow replay positions and Summary results. The authoring guide now gives commands and states the limits.
+
+**Commands and actual results:** `python3.14 extension/scripts/validate_course_trace.py extension/src/test/fixtures/new-course intro` passed (exit 0, 7 events, one call). The same command with `--module-arg=--fail --expect-failure` passed (exit 1, 6 events, one call). `npm.cmd run lint` passed; `npm.cmd run test:unit` passed 82/82, including both validator paths and trace reload/projections. `npm.cmd run test:integration` compiled and found VS Code 1.151.1, but Electron exited before test assertions: Windows denied sandbox-token access to the installed runtime directory due its ACL. No ACL or sandbox setting was changed.
+
+**Unresolved:** `extension/src/extension.ts` still activates only the Agentic AI bundle, so the second course is proven through the packager/trace pipeline but cannot be selected in the installed extension. The new host rendering assertion and visual interaction checks have not run. Multi-course activation/project routing and environment-owned VS Code ACL repair are the next product and verification tasks; neither is silently claimed complete.

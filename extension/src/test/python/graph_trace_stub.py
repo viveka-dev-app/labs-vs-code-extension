@@ -39,4 +39,6 @@ with tempfile.TemporaryDirectory(prefix='viveka-graph-trace-') as directory:
     assert len(children) == 2 and all(event['parentInvocationId'] in node_ids for event in children)
     assert not any(event['type'] == 'invocation.ended' and event['status'] == 'failed' for event in events)
     assert not any(event.get('targetId') == 'node:approve' for event in events)
+    if len(sys.argv) > 1:
+        Path(sys.argv[1]).write_text(path.read_text(encoding='utf-8'), encoding='utf-8')
     print(json.dumps({'events': len(events), 'node_calls': len(nodes), 'child_calls': len(children)}))

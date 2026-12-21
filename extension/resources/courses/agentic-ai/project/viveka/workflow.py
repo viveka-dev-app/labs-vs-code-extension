@@ -7,7 +7,8 @@ from pydantic import BaseModel, ConfigDict
 from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import interrupt, Command
-from viveka.core import ART, chat, trace, observed_call, TRACE_COMPONENT
+from viveka.core import ART, chat, trace
+from viveka_trace import recorder, current_component
 from viveka.plan import make_plan
 from viveka.sales import get_sales, REGIONS
 from viveka.retrieval import retrieve
@@ -51,10 +52,10 @@ def build_graph(llm=chat, use_mcp=False):
     def analyst(s):
         if use_mcp:
             from viveka.mcp_client import fetch_sales
-            with observed_call(TRACE_COMPONENT.get(), 'mcp:sales', 'fetch_sales', 'mcp_client'):
+            with recorder.observed_call(current_component(), 'mcp:sales', 'fetch_sales', 'mcp_client'):
                 facts = asyncio.run(fetch_sales(s['region']))
         else:
-            with observed_call(TRACE_COMPONENT.get(), 'tool:get_sales', 'get_sales', 'tool'):
+            with recorder.observed_call(current_component(), 'tool:get_sales', 'get_sales', 'tool'):
                 facts = get_sales(s['region'])
         trace('node', name='analyst', run_id=s['run_id'])
         return {'facts': facts}
@@ -62,7 +63,7 @@ def build_graph(llm=chat, use_mcp=False):
     def researcher(s):
         query = ('sales review revenue below target corrective action'
                  if s['facts']['months_below_target'] else 'report publication human review')
-        with observed_call(TRACE_COMPONENT.get(), 'retriever:policy', 'retrieve policy', 'retriever'):
+        with recorder.observed_call(current_component(), 'retriever:policy', 'retrieve policy', 'retriever'):
             policies = retrieve(query)
         trace('node', name='researcher', run_id=s['run_id'])
         return {'policies': policies}
@@ -105,7 +106,7 @@ def build_graph(llm=chat, use_mcp=False):
             # a pause is not a failed invocation or an observed return.
             if fn.__name__ == 'approve':
                 return fn(s)
-            with observed_call('workflow', f'node:{fn.__name__}', fn.__name__, 'agent'):
+            with recorder.observed_call('workflow', f'node:{fn.__name__}', fn.__name__, 'agent', source_kind='orchestrator'):
                 return fn(s)
         return wrapped
 

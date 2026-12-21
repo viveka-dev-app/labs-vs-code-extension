@@ -224,3 +224,12 @@ test('Python local stub events round-trip through host normalization and history
     assert.equal(restored.getRun(runId)?.status, 'succeeded');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('shared Python trace helper preserves call lifecycle, context and write failure reporting', t => {
+  const python = ['python3.14', 'python3.13', 'python3.12', 'python3', 'python'].find(command => spawnSync(command, ['--version'], { encoding: 'utf8' }).status === 0);
+  if (!python) { t.skip('No working Python interpreter available.'); return; }
+  const script = join(process.cwd(), 'src', 'test', 'python', 'shared_trace_helper_stub.py');
+  const result = spawnSync(python, [script], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout.trim()), { events: 62, calls: 8, branches: 3, write_failures: 2 });
+});
